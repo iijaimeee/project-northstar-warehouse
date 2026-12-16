@@ -385,6 +385,10 @@
       border: 1px solid var(--border);
     }
 
+    .modal.narrow {
+      max-width: 440px;
+    }
+
     .modal.wide {
       max-width: 880px;
     }
@@ -727,7 +731,7 @@
     <!-- TAB 5: CATALOG SETUP (ITEMS & EDITABLE UNITS) -->
     <section id="tab-catalog" class="panel">
       <h2 style="font-size:1.05rem; color:var(--navy); margin-bottom:4px;">1. Manage Standard Units List</h2>
-      <p class="hint">Add or remove units available in the dropdowns below (synced to the <code>Settings</code> tab in Google Sheets).</p>
+      <p class="hint">Add or remove units available in the dropdowns below (synced to the <code>Settings</code> tab in Google Sheets). Removing a unit requires the delete password.</p>
       <div id="unitChips" class="unit-chips"></div>
       <div style="display:flex; gap:8px; max-width:420px;">
         <input id="newUnitInput" type="text" placeholder="e.g., roll, sheet, cu.m, bag..." />
@@ -779,7 +783,7 @@
       <hr class="divider" />
 
       <h3 style="font-size:0.95rem; color:var(--navy); margin-bottom:8px;">3. Edit Existing Catalog Items &amp; Units</h3>
-      <p class="hint" style="margin-bottom:10px;">Item codes are locked and non-editable. You can edit Description, Unit, Category, or Reorder Level inline, or delete an item.</p>
+      <p class="hint" style="margin-bottom:10px;">Item codes are locked and non-editable. You can edit Description, Unit, Category, or Reorder Level inline, or delete an item (password required).</p>
       <div class="table-wrap">
         <table>
           <thead>
@@ -798,6 +802,28 @@
       </div>
     </section>
   </main>
+
+  <!-- DELETE PASSWORD CONFIRMATION MODAL -->
+  <div id="deleteAuthModal" class="modal-backdrop" onclick="if(event.target===this)closeModal('deleteAuthModal')">
+    <div class="modal narrow">
+      <div class="modal-header">
+        <h3 style="color:var(--warn-text);">Confirm Deletion</h3>
+        <button onclick="closeModal('deleteAuthModal')">✕</button>
+      </div>
+      <p id="deleteTargetDesc" style="font-size:0.9rem; margin-bottom:12px; color:var(--slate);"></p>
+      <div id="deleteAuthError" class="gate-error"></div>
+      <form onsubmit="confirmProtectedDelete(event)" style="display:flex; flex-direction:column; gap:12px;">
+        <div class="form-group">
+          <label for="deletePasswordInput">Delete Password *</label>
+          <input id="deletePasswordInput" type="password" required placeholder="Enter delete password" autocomplete="off" />
+        </div>
+        <div style="display:flex; gap:8px; justify-content:flex-end;">
+          <button type="button" onclick="closeModal('deleteAuthModal')">Cancel</button>
+          <button type="submit" class="reject" style="padding:8px 14px; font-size:0.84rem;">Confirm Delete</button>
+        </div>
+      </form>
+    </div>
+  </div>
 
   <!-- ITEM MOVEMENT HISTORY MODAL -->
   <div id="historyModal" class="modal-backdrop" onclick="if(event.target===this)closeModal('historyModal')">
@@ -886,7 +912,9 @@
   <script>
     const STORAGE_KEY = "northstar_warehouse_webapp_url";
     const PASSCODE_KEY = "northstar_warehouse_passcode";
+    const DELETE_PASSCODE = "DEL2026"; // Must match DELETE_PASSWORD in Code.gs
     let pendingDrPhoto = null;
+    let pendingDeleteTask = null;
 
     let state = {
       settings: {
@@ -988,6 +1016,62 @@
         showToast("Team link copied! Share this link + your Team Passcode.");
       } catch (err) {
         window.prompt("Copy this Team Link and share it with your site engineers:", shareUrl);
+      }
+    }
+
+    function openDeleteAuthModal(type, idx, description) {
+      pendingDeleteTask = { type, idx };
+      document.getElementById("deleteTargetDesc").textContent = description;
+      document.getElementById("deletePasswordInput").value = "";
+      const errEl = document.getElementById("deleteAuthError");
+      errEl.style.display = "none";
+      openModal("deleteAuthModal");
+      setTimeout(() => document.getElementById("deletePasswordInput").focus(), 50);
+    }
+
+    async function confirmProtectedDelete(e) {
+      e.preventDefault();
+      const enteredPass = document.getElementById("deletePasswordInput").value.trim();
+      const errEl = document.getElementById("deleteAuthError");
+
+      if (enteredPass !== DELETE_PASSCODE) {
+        errEl.textContent = "Incorrect delete password.";
+        errEl.style.display = "block";
+        return;
+      }
+
+      const task = pendingDeleteTask;
+      pendingDeleteTask = null;
+      closeModal("deleteAuthModal");
+
+      if (!task) return;
+
+      if (task.type === "unit") {
+        const removed = state.settings.units.splice(task.idx, 1)[0];
+        populateUnitsUI();
+        renderCatalogEditTable();
+        if (getWebAppUrl()) {
+          await postToSheet({ action: "saveUnitsList", units: state.settings.units });
+        } else {
+          showToast(`Removed unit "${removed}" locally.`);
+        }
+      } else if (task.type === "item") {
+        const r = state.inventory[task.idx];
+        if (!r) return;
+        const targetRowIndex = r._rowIndex || (task.idx + 2);
+        state.inventory.splice(task.idx, 1);
+        renderAll();
+
+        if (getWebAppUrl()) {
+          await postToSheet({
+            action: "deleteCatalogItem",
+            rowIndex: targetRowIndex,
+            deletePassword: enteredPass
+          });
+          setTimeout(syncFromSheet, 1200);
+        } else {
+          showToast(`Deleted ${r.code} locally.`);
+        }
       }
     }
 
@@ -1181,7 +1265,7 @@
       chipsEl.innerHTML = state.settings.units.map((u, idx) => `
         <span class="unit-chip">
           ${esc(u)}
-          <button type="button" title="Remove unit" onclick="removeUnitOption(${idx})">✕</button>
+          <button type="button" title="Remove unit (password required)" onclick="removeUnitOption(${idx})">✕</button>
         </span>
       `).join("");
 
@@ -1211,15 +1295,14 @@
       }
     }
 
-    async function removeUnitOption(idx) {
-      const removed = state.settings.units.splice(idx, 1)[0];
-      populateUnitsUI();
-      renderCatalogEditTable();
-      if (getWebAppUrl()) {
-        await postToSheet({ action: "saveUnitsList", units: state.settings.units });
-      } else {
-        showToast(`Removed unit "${removed}" locally.`);
-      }
+    function removeUnitOption(idx) {
+      const unitName = state.settings.units[idx];
+      if (!unitName) return;
+      openDeleteAuthModal(
+        "unit",
+        idx,
+        `Enter the delete password to remove unit "${unitName}" from the standard units list.`
+      );
     }
 
     function populateCategoryFilter() {
@@ -1385,26 +1468,14 @@
       }).join("");
     }
 
-    async function deleteCatalogRow(idx) {
+    function deleteCatalogRow(idx) {
       const r = state.inventory[idx];
       if (!r) return;
-
-      const confirmed = window.confirm(`Delete "${r.item}" (${r.code}) from Master Inventory?`);
-      if (!confirmed) return;
-
-      const targetRowIndex = r._rowIndex || (idx + 2);
-      state.inventory.splice(idx, 1);
-      renderAll();
-
-      if (getWebAppUrl()) {
-        await postToSheet({
-          action: "deleteCatalogItem",
-          rowIndex: targetRowIndex
-        });
-        setTimeout(syncFromSheet, 1200);
-      } else {
-        showToast(`Deleted ${r.code} locally.`);
-      }
+      openDeleteAuthModal(
+        "item",
+        idx,
+        `Enter the delete password to permanently delete "${r.item}" (${r.code}) from Master Inventory.`
+      );
     }
 
     function renderApprovals() {
