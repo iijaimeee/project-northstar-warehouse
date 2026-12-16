@@ -628,7 +628,7 @@
       <hr class="divider" />
 
       <h3 style="font-size:0.95rem; color:var(--navy); margin-bottom:8px;">3. Edit Existing Catalog Items &amp; Units</h3>
-      <p class="hint" style="margin-bottom:10px;">Item codes are locked and non-editable. You can edit Description, Unit, Category, or Reorder Level inline and click <strong>Save</strong>.</p>
+      <p class="hint" style="margin-bottom:10px;">Item codes are locked and non-editable. You can edit Description, Unit, Category, or Reorder Level inline, or delete an item.</p>
       <div class="table-wrap">
         <table>
           <thead>
@@ -928,10 +928,35 @@
             <td><input id="editCat_${idx}" class="inline-input" type="text" value="${escAttr(r.category)}" /></td>
             <td><input id="editReorder_${idx}" class="inline-input" type="number" step="0.01" value="${r.reorder}" /></td>
             <td><strong>${soh}</strong></td>
-            <td><button class="small primary" onclick="saveCatalogRow(${idx})">Save</button></td>
+            <td style="white-space:nowrap;">
+              <button class="small primary" onclick="saveCatalogRow(${idx})">Save</button>
+              <button class="small reject" onclick="deleteCatalogRow(${idx})">Delete</button>
+            </td>
           </tr>
         `;
       }).join("");
+    }
+
+    async function deleteCatalogRow(idx) {
+      const r = state.inventory[idx];
+      if (!r) return;
+
+      const confirmed = window.confirm(`Delete "${r.item}" (${r.code}) from Master Inventory?`);
+      if (!confirmed) return;
+
+      const targetRowIndex = r._rowIndex || (idx + 2);
+      state.inventory.splice(idx, 1);
+      renderAll();
+
+      if (getWebAppUrl()) {
+        await postToSheet({
+          action: "deleteCatalogItem",
+          rowIndex: targetRowIndex
+        });
+        setTimeout(syncFromSheet, 1200);
+      } else {
+        showToast(`Deleted ${r.code} locally.`);
+      }
     }
 
     function renderApprovals() {
@@ -1072,7 +1097,7 @@
     async function saveCatalogRow(idx) {
       const r = state.inventory[idx];
       if (!r) return;
-      const lockedCode = r.code; // Item code is non-editable
+      const lockedCode = r.code;
       const newItem = document.getElementById(`editItem_${idx}`).value.trim();
       const newUnit = document.getElementById(`editUnit_${idx}`).value.trim();
       const newCat = document.getElementById(`editCat_${idx}`).value.trim();
