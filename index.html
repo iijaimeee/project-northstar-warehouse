@@ -122,6 +122,10 @@
       padding: 5px 10px;
       font-size: 0.78rem;
     }
+    button.small {
+      padding: 5px 10px;
+      font-size: 0.78rem;
+    }
 
     .container {
       max-width: 1240px;
@@ -194,6 +198,12 @@
 
     .filters input, .filters select { width: auto; min-width: 180px; }
 
+    .inline-input {
+      padding: 5px 8px;
+      font-size: 0.84rem;
+      min-width: 90px;
+    }
+
     .table-wrap { overflow-x: auto; }
 
     table {
@@ -233,7 +243,7 @@
 
     .form-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
       gap: 14px;
     }
 
@@ -260,7 +270,6 @@
     }
     .toast.show { opacity: 1; transform: translateY(0); }
 
-    /* Modal */
     .modal-backdrop {
       display: none;
       position: fixed;
@@ -277,7 +286,7 @@
       background: #fff;
       border-radius: 12px;
       width: 100%;
-      max-width: 720px;
+      max-width: 620px;
       max-height: 90vh;
       overflow-y: auto;
       padding: 22px;
@@ -289,16 +298,6 @@
       justify-content: space-between;
       align-items: center;
       margin-bottom: 14px;
-    }
-
-    pre {
-      background: #0f172a;
-      color: #e2e8f0;
-      padding: 14px;
-      border-radius: 8px;
-      font-size: 0.78rem;
-      overflow-x: auto;
-      line-height: 1.45;
     }
   </style>
 </head>
@@ -315,9 +314,7 @@
           <span id="connLabel">Demo Mode (Local)</span>
         </span>
         <button onclick="openModal('apiModal')">Connect Sheet API</button>
-        <button onclick="openModal('scriptModal')">Copy Apps Script Backend</button>
         <button onclick="syncFromSheet()" class="primary">Sync Now</button>
-        <a class="btn-link" href="https://docs.google.com/spreadsheets/d/1nJApUWUnCblXsX7HcEd9AmNDM4eD8wWLRJA1tR2sI1s/edit" target="_blank" rel="noopener">Open Google Sheet</a>
       </div>
     </div>
   </header>
@@ -351,6 +348,7 @@
       <button class="tab-btn" data-tab="withdraw" onclick="switchTab('withdraw', this)">Request Withdrawal</button>
       <button class="tab-btn" data-tab="approvals" onclick="switchTab('approvals', this)">Approval Queue</button>
       <button class="tab-btn" data-tab="incoming" onclick="switchTab('incoming', this)">Log Incoming Supplies</button>
+      <button class="tab-btn" data-tab="catalog" onclick="switchTab('catalog', this)">Catalog Setup (Add / Edit)</button>
     </nav>
 
     <!-- TAB 1: MASTER INVENTORY -->
@@ -360,9 +358,6 @@
           <input id="searchInput" type="search" placeholder="Search item code or description..." oninput="renderInventory()" />
           <select id="categoryFilter" onchange="renderInventory()">
             <option value="">All Categories</option>
-            <option value="Cement & Aggregates">Cement &amp; Aggregates</option>
-            <option value="Reinforcing Steel">Reinforcing Steel</option>
-            <option value="Formwork & Hardware">Formwork &amp; Hardware</option>
           </select>
           <select id="stockFilter" onchange="renderInventory()">
             <option value="">All Stock Status</option>
@@ -519,6 +514,70 @@
         </table>
       </div>
     </section>
+
+    <!-- TAB 5: CATALOG SETUP (ADD / EDIT MASTER ITEMS) -->
+    <section id="tab-catalog" class="panel">
+      <h2 style="font-size:1.05rem; color:var(--navy); margin-bottom:4px;">Add New Material to Master Inventory</h2>
+      <p class="hint" style="margin-bottom:14px;">
+        Adds the item to <code>Master_Inventory</code> with live formulas. If you enter an <strong>Opening Stock on Hand</strong>, it automatically creates an auditable <code>OPENING-BALANCE</code> entry in <code>Incoming_Supplies</code>.
+      </p>
+      <form id="catalogForm" onsubmit="handleAddCatalogItem(event)" class="form-grid">
+        <div class="form-group">
+          <label for="cCode">Item Code *</label>
+          <input id="cCode" type="text" required placeholder="e.g., MAT-CEM-001" />
+        </div>
+        <div class="form-group">
+          <label for="cItem">Item Description &amp; Unit *</label>
+          <input id="cItem" type="text" required placeholder="e.g., Portland Cement (40kg bag)" />
+        </div>
+        <div class="form-group">
+          <label for="cCategory">Category *</label>
+          <input id="cCategory" type="text" list="categorySuggestions" required placeholder="e.g., Cementitious" />
+          <datalist id="categorySuggestions">
+            <option value="Cementitious"></option>
+            <option value="Rebar & Steel"></option>
+            <option value="Aggregates"></option>
+            <option value="Formworks & Lumber"></option>
+            <option value="Hardware & Consumables"></option>
+            <option value="Electrical & MEP"></option>
+          </datalist>
+        </div>
+        <div class="form-group">
+          <label for="cReorder">Reorder Level *</label>
+          <input id="cReorder" type="number" step="0.01" min="0" required placeholder="e.g., 150" />
+        </div>
+        <div class="form-group">
+          <label for="cOpeningQty">Opening Stock on Hand (Optional)</label>
+          <input id="cOpeningQty" type="number" step="0.01" min="0" value="0" />
+          <span class="hint">Current physical count in warehouse today</span>
+        </div>
+        <div class="form-group">
+          <label for="cLoggedBy">Entered By (Name / Email)</label>
+          <input id="cLoggedBy" type="text" value="Engr. James De Leon" />
+        </div>
+        <div class="form-group full">
+          <button type="submit" class="primary">Add Item to Master Inventory</button>
+        </div>
+      </form>
+
+      <h3 style="font-size:0.95rem; color:var(--navy); margin:24px 0 8px;">Edit Existing Catalog Parameters</h3>
+      <p class="hint" style="margin-bottom:10px;">Update Item Code, Category, or Reorder Level below. (To adjust stock quantities, log an Incoming Supply or Withdrawal so the audit trail stays intact.)</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Item Code</th>
+              <th>Item Description &amp; Unit</th>
+              <th>Category</th>
+              <th>Reorder Level</th>
+              <th>Current Stock</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="catalogEditBody"></tbody>
+        </table>
+      </div>
+    </section>
   </main>
 
   <!-- API CONNECTION MODAL -->
@@ -542,111 +601,6 @@
     </div>
   </div>
 
-  <!-- APPS SCRIPT BACKEND MODAL -->
-  <div id="scriptModal" class="modal-backdrop" onclick="if(event.target===this)closeModal('scriptModal')">
-    <div class="modal">
-      <div class="modal-header">
-        <h3 style="color:var(--navy);">Google Apps Script Backend (Code.gs)</h3>
-        <button onclick="closeModal('scriptModal')">✕</button>
-      </div>
-      <p class="hint" style="margin-bottom:10px;">
-        Paste this into <strong>Extensions → Apps Script</strong> in your Google Sheet, then click <strong>Deploy → New deployment → Web app</strong> (Execute as: <strong>Me</strong>).
-      </p>
-      <div style="margin-bottom:10px;">
-        <button class="primary" onclick="copyScriptCode()">Copy Code.gs</button>
-      </div>
-      <pre id="appsScriptCode">const SS_ID = SpreadsheetApp.getActiveSpreadsheet().getId();
-
-function doGet(e) {
-  const ss = SpreadsheetApp.openById(SS_ID);
-  const inventory = readRows_(ss.getSheetByName("Master_Inventory"));
-  const withdrawals = readRows_(ss.getSheetByName("Withdrawal_Log"));
-  const incoming = readRows_(ss.getSheetByName("Incoming_Supplies"));
-
-  return jsonResponse_({
-    ok: true,
-    inventory,
-    withdrawals,
-    incoming
-  });
-}
-
-function doPost(e) {
-  const ss = SpreadsheetApp.openById(SS_ID);
-  const body = JSON.parse(e.postData.contents || "{}");
-  const action = body.action;
-
-  if (action === "addWithdrawal") {
-    const sheet = ss.getSheetByName("Withdrawal_Log");
-    const ts = new Date();
-    sheet.appendRow([
-      ts,
-      body.requesterEmail || "",
-      body.requester || "",
-      body.workArea || "",
-      body.item || "",
-      Number(body.qty || 0),
-      body.purpose || "",
-      "Pending",
-      "",
-      ""
-    ]);
-    return jsonResponse_({ ok: true, action });
-  }
-
-  if (action === "addIncoming") {
-    const sheet = ss.getSheetByName("Incoming_Supplies");
-    const ts = new Date();
-    sheet.appendRow([
-      ts,
-      body.loggedByEmail || "",
-      body.receivedBy || "",
-      body.drNumber || "",
-      body.item || "",
-      Number(body.qty || 0),
-      body.remarks || ""
-    ]);
-    return jsonResponse_({ ok: true, action });
-  }
-
-  if (action === "updateApproval") {
-    const sheet = ss.getSheetByName("Withdrawal_Log");
-    const rowIndex = Number(body.rowIndex); // 1-based sheet row
-    const status = body.status; // "Approved" or "Rejected"
-    const approver = body.approver || Session.getActiveUser().getEmail() || "Approver";
-    const stamp = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd HH:mm:ss");
-
-    if (rowIndex &gt;= 2) {
-      sheet.getRange(rowIndex, 8).setValue(status);     // Col H: Approval Status
-      sheet.getRange(rowIndex, 9).setValue(approver);   // Col I: Approved By
-      sheet.getRange(rowIndex, 10).setValue(stamp);     // Col J: Approval Timestamp
-    }
-    return jsonResponse_({ ok: true, action, stamp });
-  }
-
-  return jsonResponse_({ ok: false, error: "Unknown action" });
-}
-
-function readRows_(sheet) {
-  if (!sheet) return [];
-  const data = sheet.getDataRange().getValues();
-  if (data.length &lt; 2) return [];
-  const headers = data[0];
-  return data.slice(1).map((r, idx) =&gt; {
-    const obj = { _rowIndex: idx + 2 };
-    headers.forEach((h, i) =&gt; { obj[h] = r[i]; });
-    return obj;
-  });
-}
-
-function jsonResponse_(payload) {
-  return ContentService
-    .createTextOutput(JSON.stringify(payload))
-    .setMimeType(ContentService.MimeType.JSON);
-}</pre>
-    </div>
-  </div>
-
   <div id="toast" class="toast"></div>
 
   <script>
@@ -654,22 +608,11 @@ function jsonResponse_(payload) {
 
     let state = {
       inventory: [
-        { code: "MAT-001", item: "Portland Cement (40kg bag)", category: "Cement & Aggregates", reorder: 150, added: 500, approvedOut: 220, pendingOut: 40 },
-        { code: "MAT-002", item: "10mm Deformed Bar (6m length)", category: "Reinforcing Steel", reorder: 120, added: 300, approvedOut: 210, pendingOut: 25 },
-        { code: "MAT-003", item: "16mm Deformed Bar (6m length)", category: "Reinforcing Steel", reorder: 100, added: 250, approvedOut: 90, pendingOut: 0 },
-        { code: "MAT-004", item: "G1 Gravel (cu.m)", category: "Cement & Aggregates", reorder: 40, added: 95, approvedOut: 62, pendingOut: 10 },
-        { code: "MAT-005", item: "Washed Sand (cu.m)", category: "Cement & Aggregates", reorder: 35, added: 80, approvedOut: 38, pendingOut: 0 },
-        { code: "MAT-006", item: "Tie Wire #16 (kg)", category: "Formwork & Hardware", reorder: 50, added: 120, approvedOut: 85, pendingOut: 15 }
+        { _rowIndex: 2, code: "MAT-CEM-001", item: "Portland Cement (40kg bag)", category: "Cementitious", reorder: 150, added: 500, approvedOut: 120, pendingOut: 0 },
+        { _rowIndex: 3, code: "MAT-REB-010", item: "10mm Deformed Bar (6m length)", category: "Rebar & Steel", reorder: 300, added: 800, approvedOut: 250, pendingOut: 0 }
       ],
-      withdrawals: [
-        { _rowIndex: 2, timestamp: "2026-12-15 08:15:00", requester: "Rodel Yongco / Civil Crew A", workArea: "CP02", item: "Portland Cement (40kg bag)", qty: 120, purpose: "Warehouse slab-on-grade pouring", status: "Approved", approvedBy: "Jovito Cabrera Jr.", approvalTime: "2026-12-15 08:40:12" },
-        { _rowIndex: 3, timestamp: "2026-12-15 09:05:00", requester: "Site Foreman — Rebar Team", workArea: "CP09", item: "10mm Deformed Bar (6m length)", qty: 25, purpose: "Stirrups & temperature bars", status: "Pending", approvedBy: "", approvalTime: "" },
-        { _rowIndex: 4, timestamp: "2026-12-15 10:20:00", requester: "Subcon — Masonry Group", workArea: "Production & Packing Bldg", item: "G1 Gravel (cu.m)", qty: 10, purpose: "Lean concrete blinding", status: "Pending", approvedBy: "", approvalTime: "" }
-      ],
-      incoming: [
-        { timestamp: "2026-12-14 07:50:00", receivedBy: "Warehouse Custodian — Northstar", dr: "DR-2026-0810", item: "Portland Cement (40kg bag)", qty: 500, remarks: "Palletized, dry storage" },
-        { timestamp: "2026-12-14 13:15:00", receivedBy: "Warehouse Custodian — Northstar", dr: "DR-2026-0814", item: "10mm Deformed Bar (6m length)", qty: 300, remarks: "Bundled, inspected" }
-      ]
+      withdrawals: [],
+      incoming: []
     };
 
     function getWebAppUrl() {
@@ -677,7 +620,6 @@ function jsonResponse_(payload) {
     }
 
     function updateConnectionUI(isLive) {
-      const pill = document.getElementById("connPill");
       const dot = document.getElementById("connDot");
       const label = document.getElementById("connLabel");
       if (isLive) {
@@ -713,39 +655,23 @@ function jsonResponse_(payload) {
       document.getElementById("tab-" + tabName).classList.add("active");
     }
 
-    function recomputeInventoryTotals() {
-      state.inventory.forEach(row => {
-        const addedFromLog = state.incoming
-          .filter(i => i.item === row.item)
-          .reduce((sum, i) => sum + Number(i.qty || 0), 0);
-
-        const approvedFromLog = state.withdrawals
-          .filter(w => w.item === row.item && w.status === "Approved")
-          .reduce((sum, w) => sum + Number(w.qty || 0), 0);
-
-        const pendingFromLog = state.withdrawals
-          .filter(w => w.item === row.item && w.status === "Pending")
-          .reduce((sum, w) => sum + Number(w.qty || 0), 0);
-
-        if (!getWebAppUrl()) {
-          // In demo mode, keep baseline + newly added logs
-          row.approvedOut = approvedFromLog;
-          row.pendingOut = pendingFromLog;
-        } else {
-          row.added = addedFromLog;
-          row.approvedOut = approvedFromLog;
-          row.pendingOut = pendingFromLog;
-        }
-      });
-    }
-
     function renderAll() {
-      recomputeInventoryTotals();
+      populateCategoryFilter();
       populateItemSelects();
       renderKPIs();
       renderInventory();
       renderApprovals();
       renderIncoming();
+      renderCatalogEditTable();
+    }
+
+    function populateCategoryFilter() {
+      const select = document.getElementById("categoryFilter");
+      const current = select.value;
+      const cats = [...new Set(state.inventory.map(r => r.category).filter(Boolean))].sort();
+      select.innerHTML = `<option value="">All Categories</option>` +
+        cats.map(c => `<option value="${escAttr(c)}">${esc(c)}</option>`).join("");
+      if (cats.includes(current)) select.value = current;
     }
 
     function renderKPIs() {
@@ -788,6 +714,23 @@ function jsonResponse_(payload) {
             <td><strong>${soh}</strong></td>
             <td>${r.pendingOut}</td>
             <td><span class="badge ${isLow ? "badge-low" : "badge-ok"}">${isLow ? "LOW STOCK - REORDER" : "OK"}</span></td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function renderCatalogEditTable() {
+      const tbody = document.getElementById("catalogEditBody");
+      tbody.innerHTML = state.inventory.map((r, idx) => {
+        const soh = r.added - r.approvedOut;
+        return `
+          <tr>
+            <td><input id="editCode_${idx}" class="inline-input" type="text" value="${escAttr(r.code)}" /></td>
+            <td><strong>${esc(r.item)}</strong></td>
+            <td><input id="editCat_${idx}" class="inline-input" type="text" value="${escAttr(r.category)}" /></td>
+            <td><input id="editReorder_${idx}" class="inline-input" type="number" step="0.01" value="${r.reorder}" /></td>
+            <td><strong>${soh}</strong></td>
+            <td><button class="small primary" onclick="saveCatalogRow(${idx})">Save</button></td>
           </tr>
         `;
       }).join("");
@@ -866,6 +809,73 @@ function jsonResponse_(payload) {
       return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
     }
 
+    async function handleAddCatalogItem(e) {
+      e.preventDefault();
+      const itemDesc = document.getElementById("cItem").value.trim();
+      if (state.inventory.some(r => r.item.toLowerCase() === itemDesc.toLowerCase())) {
+        return showToast("An item with that exact description already exists.");
+      }
+
+      const payload = {
+        action: "addCatalogItem",
+        code: document.getElementById("cCode").value.trim(),
+        item: itemDesc,
+        category: document.getElementById("cCategory").value.trim(),
+        reorder: Number(document.getElementById("cReorder").value || 0),
+        openingQty: Number(document.getElementById("cOpeningQty").value || 0),
+        receivedBy: document.getElementById("cLoggedBy").value.trim() || "Warehouse Admin",
+        loggedByEmail: document.getElementById("cLoggedBy").value.trim()
+      };
+
+      state.inventory.push({
+        _rowIndex: state.inventory.length + 2,
+        code: payload.code,
+        item: payload.item,
+        category: payload.category,
+        reorder: payload.reorder,
+        added: payload.openingQty,
+        approvedOut: 0,
+        pendingOut: 0
+      });
+
+      renderAll();
+      e.target.reset();
+      document.getElementById("cOpeningQty").value = "0";
+
+      if (getWebAppUrl()) {
+        await postToSheet(payload);
+        setTimeout(syncFromSheet, 1200);
+      } else {
+        showToast("Item added in Demo Mode. Connect Sheet API to write to Google Sheets.");
+      }
+    }
+
+    async function saveCatalogRow(idx) {
+      const r = state.inventory[idx];
+      if (!r) return;
+      const newCode = document.getElementById(`editCode_${idx}`).value.trim();
+      const newCat = document.getElementById(`editCat_${idx}`).value.trim();
+      const newReorder = Number(document.getElementById(`editReorder_${idx}`).value || 0);
+
+      r.code = newCode;
+      r.category = newCat;
+      r.reorder = newReorder;
+      renderAll();
+
+      if (getWebAppUrl()) {
+        await postToSheet({
+          action: "updateCatalogItem",
+          rowIndex: r._rowIndex || (idx + 2),
+          code: newCode,
+          category: newCat,
+          reorder: newReorder
+        });
+        setTimeout(syncFromSheet, 1200);
+      } else {
+        showToast(`Updated ${r.item} locally.`);
+      }
+    }
+
     async function handleWithdrawalSubmit(e) {
       e.preventDefault();
       const payload = {
@@ -892,9 +902,9 @@ function jsonResponse_(payload) {
 
       if (getWebAppUrl()) {
         await postToSheet(payload);
-        await syncFromSheet();
+        setTimeout(syncFromSheet, 1200);
       } else {
-        showToast("Withdrawal added in Demo Mode. Connect Sheet API to save to Google Sheets.");
+        showToast("Withdrawal added in Demo Mode.");
       }
     }
 
@@ -914,7 +924,7 @@ function jsonResponse_(payload) {
 
       state.incoming.unshift(payload);
       const invRow = state.inventory.find(r => r.item === payload.item);
-      if (invRow && !getWebAppUrl()) invRow.added += payload.qty;
+      if (invRow) invRow.added += payload.qty;
 
       renderAll();
       e.target.reset();
@@ -922,7 +932,7 @@ function jsonResponse_(payload) {
 
       if (getWebAppUrl()) {
         await postToSheet(payload);
-        await syncFromSheet();
+        setTimeout(syncFromSheet, 1200);
       } else {
         showToast("Incoming supply logged in Demo Mode.");
       }
@@ -944,10 +954,10 @@ function jsonResponse_(payload) {
           action: "updateApproval",
           rowIndex: w._rowIndex || (idx + 2),
           status: newStatus,
-          approver,
-          stamp
+          approver: approver,
+          stamp: stamp
         });
-        await syncFromSheet();
+        setTimeout(syncFromSheet, 1200);
       } else {
         showToast(`Marked as ${newStatus} by ${approver} at ${stamp}.`);
       }
@@ -963,7 +973,7 @@ function jsonResponse_(payload) {
           headers: { "Content-Type": "text/plain;charset=utf-8" },
           body: JSON.stringify(payload)
         });
-        showToast("Sent update to Google Sheets.");
+        showToast("Saved to Google Sheets.");
       } catch (err) {
         showToast("Error sending update to Google Sheets.");
       }
@@ -983,43 +993,38 @@ function jsonResponse_(payload) {
         const data = await res.json();
         if (!data.ok) throw new Error(data.error || "Sync failed");
 
-        if (Array.isArray(data.inventory) && data.inventory.length) {
-          state.inventory = data.inventory.map(r => ({
-            code: r["Item Code"] || "",
-            item: r["Item Description & Unit"] || "",
-            category: r["Category"] || "General",
-            reorder: Number(r["Reorder Level"] || 0),
-            added: Number(r["Total Added"] || 0),
-            approvedOut: Number(r["Total Approved Withdrawals"] || 0),
-            pendingOut: Number(r["Pending Requests"] || 0)
-          }));
-        }
+        state.inventory = (data.inventory || []).map(r => ({
+          _rowIndex: r._rowIndex,
+          code: r["Item Code"] || "",
+          item: r["Item Description & Unit"] || "",
+          category: r["Category"] || "General",
+          reorder: Number(r["Reorder Level"] || 0),
+          added: Number(r["Total Added"] || 0),
+          approvedOut: Number(r["Total Approved Withdrawals"] || 0),
+          pendingOut: Number(r["Pending Requests"] || 0)
+        }));
 
-        if (Array.isArray(data.withdrawals)) {
-          state.withdrawals = data.withdrawals.map(w => ({
-            _rowIndex: w._rowIndex,
-            timestamp: formatCellDate(w["Timestamp"]),
-            requester: w["Requester / Subcontractor"] || "",
-            workArea: w["Work Area / Package"] || "",
-            item: w["Item Description & Unit"] || "",
-            qty: Number(w["Quantity Requested"] || 0),
-            purpose: w["Purpose / Activity"] || "",
-            status: w["Approval Status"] || "Pending",
-            approvedBy: w["Approved By"] || "",
-            approvalTime: formatCellDate(w["Approval Timestamp"])
-          }));
-        }
+        state.withdrawals = (data.withdrawals || []).map(w => ({
+          _rowIndex: w._rowIndex,
+          timestamp: formatCellDate(w["Timestamp"]),
+          requester: w["Requester / Subcontractor"] || "",
+          workArea: w["Work Area / Package"] || "",
+          item: w["Item Description & Unit"] || "",
+          qty: Number(w["Quantity Requested"] || 0),
+          purpose: w["Purpose / Activity"] || "",
+          status: w["Approval Status"] || "Pending",
+          approvedBy: w["Approved By"] || "",
+          approvalTime: formatCellDate(w["Approval Timestamp"])
+        }));
 
-        if (Array.isArray(data.incoming)) {
-          state.incoming = data.incoming.map(i => ({
-            timestamp: formatCellDate(i["Timestamp"]),
-            receivedBy: i["Received By"] || "",
-            dr: i["Supplier / DR #"] || "",
-            item: i["Item Description & Unit"] || "",
-            qty: Number(i["Quantity Added"] || 0),
-            remarks: i["Remarks / Condition"] || ""
-          }));
-        }
+        state.incoming = (data.incoming || []).map(i => ({
+          timestamp: formatCellDate(i["Timestamp"]),
+          receivedBy: i["Received By"] || "",
+          dr: i["Supplier / DR #"] || "",
+          item: i["Item Description & Unit"] || "",
+          qty: Number(i["Quantity Added"] || 0),
+          remarks: i["Remarks / Condition"] || ""
+        }));
 
         updateConnectionUI(true);
         document.getElementById("lastSyncText").textContent = "Last synced: " + formatNow();
@@ -1053,13 +1058,6 @@ function jsonResponse_(payload) {
       updateConnectionUI(false);
       renderAll();
       showToast("Switched back to Demo Mode.");
-    }
-
-    function copyScriptCode() {
-      const code = document.getElementById("appsScriptCode").textContent;
-      navigator.clipboard.writeText(code).then(() => {
-        showToast("Apps Script Code.gs copied to clipboard.");
-      });
     }
 
     function esc(s) {
