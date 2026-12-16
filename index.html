@@ -94,6 +94,7 @@
       cursor: pointer;
       display: inline-flex;
       align-items: center;
+      justify-content: center;
       gap: 6px;
       transition: all 0.15s ease;
     }
@@ -107,6 +108,12 @@
       color: #fff;
     }
     button.primary:hover:not(:disabled) { background: var(--accent-hover); }
+
+    button.action-submit {
+      width: auto;
+      align-self: flex-start;
+      padding: 9px 18px;
+    }
 
     button.approve {
       background: #059669;
@@ -200,6 +207,18 @@
       background: #f8fafc;
       color: var(--navy);
       font-weight: 600;
+    }
+
+    .locked-code {
+      display: inline-block;
+      background: #f1f5f9;
+      border: 1px solid #e2e8f0;
+      color: var(--navy);
+      padding: 4px 8px;
+      border-radius: 6px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      letter-spacing: 0.2px;
     }
 
     .filters input, .filters select { width: auto; min-width: 180px; }
@@ -432,7 +451,7 @@
       <form id="withdrawForm" onsubmit="handleWithdrawalSubmit(event)" class="form-grid">
         <div class="form-group">
           <label for="wRequester">Requester / Subcontractor *</label>
-          <input id="wRequester" type="text" required placeholder="e.g., Engr. Juan Dela Cruz / ABC Civil" />
+          <input id="wRequester" type="text" required placeholder="Enter name here" />
         </div>
         <div class="form-group">
           <label for="wPackage">Package *</label>
@@ -463,7 +482,7 @@
           <textarea id="wPurpose" rows="2" required placeholder="e.g., Slab-on-grade pouring Grid A-C, Zone 2"></textarea>
         </div>
         <div class="form-group full">
-          <button type="submit" class="primary">Submit Withdrawal Request</button>
+          <button type="submit" class="primary action-submit">Submit Withdrawal Request</button>
         </div>
       </form>
     </section>
@@ -477,7 +496,7 @@
         </div>
         <div class="form-group" style="min-width:240px;">
           <label for="approverIdentity">Approver Name / Email</label>
-          <input id="approverIdentity" type="text" value="Engr. James De Leon (RCE)" />
+          <input id="approverIdentity" type="text" value="" placeholder="Enter approver name" />
         </div>
       </div>
 
@@ -508,7 +527,7 @@
       <form id="incomingForm" onsubmit="handleIncomingSubmit(event)" class="form-grid">
         <div class="form-group">
           <label for="iReceivedBy">Received By *</label>
-          <input id="iReceivedBy" type="text" required placeholder="Warehouseman / QA-QC Name" />
+          <input id="iReceivedBy" type="text" required placeholder="Enter name here" />
         </div>
         <div class="form-group">
           <label for="iDR">Supplier / Delivery Receipt (DR) # *</label>
@@ -531,7 +550,7 @@
           <input id="iRemarks" type="text" placeholder="e.g., Complete, no damage, mill cert attached" />
         </div>
         <div class="form-group full">
-          <button type="submit" class="primary">Log Incoming Delivery</button>
+          <button type="submit" class="primary action-submit">Log Incoming Delivery</button>
         </div>
       </form>
 
@@ -568,29 +587,30 @@
 
       <h2 style="font-size:1.05rem; color:var(--navy); margin-bottom:4px;">2. Add New Material to Master Inventory</h2>
       <p class="hint" style="margin-bottom:14px;">
-        Adds the item to <code>Master_Inventory</code>. If you enter an <strong>Opening Stock on Hand</strong>, it automatically logs an <code>OPENING-BALANCE</code> entry in <code>Incoming_Supplies</code>.
+        Item code is auto-assigned in <code>MAT-&lt;CAT&gt;-&lt;000&gt;</code> format based on category and addition order. If you enter an <strong>Opening Stock on Hand</strong>, it logs an <code>OPENING-BALANCE</code> entry in <code>Incoming_Supplies</code>.
       </p>
       <form id="catalogForm" onsubmit="handleAddCatalogItem(event)" class="form-grid">
         <div class="form-group">
-          <label for="cCode">Item Code *</label>
-          <input id="cCode" type="text" required placeholder="e.g., MAT-CEM-001" />
+          <label for="cCategory">Category *</label>
+          <input id="cCategory" type="text" list="categorySuggestions" required placeholder="e.g., Aggregates or Cementitious" oninput="updateGeneratedCodePreview()" />
+          <datalist id="categorySuggestions"></datalist>
+        </div>
+        <div class="form-group">
+          <label for="cCodePreview">Generated Item Code (Auto)</label>
+          <input id="cCodePreview" type="text" readonly tabindex="-1" />
+          <span class="hint">Format: MAT-&lt;Category&gt;-&lt;Order #&gt;</span>
         </div>
         <div class="form-group">
           <label for="cItem">Item Description *</label>
-          <input id="cItem" type="text" required placeholder="e.g., Portland Cement (40kg)" />
+          <input id="cItem" type="text" required placeholder="e.g., Crushed Gravel 3/4&quot;" />
         </div>
         <div class="form-group">
           <label for="cUnit">Unit *</label>
           <select id="cUnit" required></select>
         </div>
         <div class="form-group">
-          <label for="cCategory">Category *</label>
-          <input id="cCategory" type="text" list="categorySuggestions" required placeholder="e.g., Cementitious" />
-          <datalist id="categorySuggestions"></datalist>
-        </div>
-        <div class="form-group">
           <label for="cReorder">Reorder Level *</label>
-          <input id="cReorder" type="number" step="0.01" min="0" required placeholder="e.g., 150" />
+          <input id="cReorder" type="number" step="0.01" min="0" required placeholder="e.g., 50" />
         </div>
         <div class="form-group">
           <label for="cOpeningQty">Opening Stock on Hand (Optional)</label>
@@ -598,17 +618,17 @@
         </div>
         <div class="form-group">
           <label for="cLoggedBy">Entered By (Name / Email)</label>
-          <input id="cLoggedBy" type="text" value="Engr. James De Leon" />
+          <input id="cLoggedBy" type="text" value="" placeholder="Enter name here" />
         </div>
         <div class="form-group full">
-          <button type="submit" class="primary">Add Item to Master Inventory</button>
+          <button type="submit" class="primary action-submit">Add Item to Master Inventory</button>
         </div>
       </form>
 
       <hr class="divider" />
 
       <h3 style="font-size:0.95rem; color:var(--navy); margin-bottom:8px;">3. Edit Existing Catalog Items &amp; Units</h3>
-      <p class="hint" style="margin-bottom:10px;">Edit Item Code, Description, Unit, Category, or Reorder Level inline and click <strong>Save</strong>.</p>
+      <p class="hint" style="margin-bottom:10px;">Item codes are locked and non-editable. You can edit Description, Unit, Category, or Reorder Level inline and click <strong>Save</strong>.</p>
       <div class="table-wrap">
         <table>
           <thead>
@@ -662,11 +682,41 @@
       },
       inventory: [
         { _rowIndex: 2, code: "MAT-CEM-001", item: "Portland Cement (40kg)", unit: "bag", category: "Cementitious", reorder: 150, added: 500, approvedOut: 0, pendingOut: 0 },
-        { _rowIndex: 3, code: "MAT-REB-010", item: "10mm Deformed Bar (6m)", unit: "length", category: "Rebar & Steel", reorder: 300, added: 800, approvedOut: 0, pendingOut: 0 }
+        { _rowIndex: 3, code: "MAT-REB-001", item: "10mm Deformed Bar (6m)", unit: "length", category: "Rebar & Steel", reorder: 300, added: 800, approvedOut: 0, pendingOut: 0 }
       ],
       withdrawals: [],
       incoming: []
     };
+
+    function getCategoryPrefix(categoryName) {
+      const cleaned = String(categoryName || "")
+        .toUpperCase()
+        .replace(/[^A-Z0-9]/g, "");
+      if (!cleaned) return "GEN";
+      return cleaned.slice(0, 3).padEnd(3, "X");
+    }
+
+    function generateNextItemCode(categoryName) {
+      const prefix = getCategoryPrefix(categoryName);
+      const codePattern = new RegExp(`^MAT-${prefix}-(\\d+)$`, "i");
+      let maxSeq = 0;
+
+      state.inventory.forEach(r => {
+        const match = String(r.code || "").trim().match(codePattern);
+        if (match) {
+          const num = parseInt(match[1], 10);
+          if (num > maxSeq) maxSeq = num;
+        }
+      });
+
+      const nextNum = String(maxSeq + 1).padStart(3, "0");
+      return `MAT-${prefix}-${nextNum}`;
+    }
+
+    function updateGeneratedCodePreview() {
+      const catVal = document.getElementById("cCategory").value;
+      document.getElementById("cCodePreview").value = generateNextItemCode(catVal);
+    }
 
     function getWebAppUrl() {
       return (localStorage.getItem(STORAGE_KEY) || "").trim();
@@ -736,6 +786,7 @@
       populateUnitsUI();
       populateCategoryFilter();
       populateItemSelects();
+      updateGeneratedCodePreview();
       renderKPIs();
       renderInventory();
       renderApprovals();
@@ -871,7 +922,7 @@
 
         return `
           <tr>
-            <td><input id="editCode_${idx}" class="inline-input" type="text" value="${escAttr(r.code)}" /></td>
+            <td><span class="locked-code">${esc(r.code)}</span></td>
             <td><input id="editItem_${idx}" class="inline-input" style="min-width:190px;" type="text" value="${escAttr(r.item)}" /></td>
             <td><select id="editUnit_${idx}" class="inline-input">${unitOptions}</select></td>
             <td><input id="editCat_${idx}" class="inline-input" type="text" value="${escAttr(r.category)}" /></td>
@@ -971,22 +1022,26 @@
 
     async function handleAddCatalogItem(e) {
       e.preventDefault();
+      const catVal = document.getElementById("cCategory").value.trim();
+      const autoCode = generateNextItemCode(catVal);
       const itemDesc = document.getElementById("cItem").value.trim();
       const unitVal = document.getElementById("cUnit").value.trim();
+
       if (state.inventory.some(r => r.item.toLowerCase() === itemDesc.toLowerCase() && r.unit.toLowerCase() === unitVal.toLowerCase())) {
         return showToast("An item with that exact description and unit already exists.");
       }
 
+      const enteredBy = document.getElementById("cLoggedBy").value.trim();
       const payload = {
         action: "addCatalogItem",
-        code: document.getElementById("cCode").value.trim(),
+        code: autoCode,
         item: itemDesc,
         unit: unitVal,
-        category: document.getElementById("cCategory").value.trim(),
+        category: catVal,
         reorder: Number(document.getElementById("cReorder").value || 0),
         openingQty: Number(document.getElementById("cOpeningQty").value || 0),
-        receivedBy: document.getElementById("cLoggedBy").value.trim() || "Warehouse Admin",
-        loggedByEmail: document.getElementById("cLoggedBy").value.trim()
+        receivedBy: enteredBy || "Warehouse Admin",
+        loggedByEmail: enteredBy
       };
 
       state.inventory.push({
@@ -1004,25 +1059,25 @@
       renderAll();
       e.target.reset();
       document.getElementById("cOpeningQty").value = "0";
+      updateGeneratedCodePreview();
 
       if (getWebAppUrl()) {
         await postToSheet(payload);
         setTimeout(syncFromSheet, 1200);
       } else {
-        showToast("Item added in Demo Mode.");
+        showToast(`Added ${autoCode} (${itemDesc}) in Demo Mode.`);
       }
     }
 
     async function saveCatalogRow(idx) {
       const r = state.inventory[idx];
       if (!r) return;
-      const newCode = document.getElementById(`editCode_${idx}`).value.trim();
+      const lockedCode = r.code; // Item code is non-editable
       const newItem = document.getElementById(`editItem_${idx}`).value.trim();
       const newUnit = document.getElementById(`editUnit_${idx}`).value.trim();
       const newCat = document.getElementById(`editCat_${idx}`).value.trim();
       const newReorder = Number(document.getElementById(`editReorder_${idx}`).value || 0);
 
-      r.code = newCode;
       r.item = newItem;
       r.unit = newUnit;
       r.category = newCat;
@@ -1033,7 +1088,7 @@
         await postToSheet({
           action: "updateCatalogItem",
           rowIndex: r._rowIndex || (idx + 2),
-          code: newCode,
+          code: lockedCode,
           item: newItem,
           unit: newUnit,
           category: newCat,
@@ -1041,7 +1096,7 @@
         });
         setTimeout(syncFromSheet, 1200);
       } else {
-        showToast(`Updated ${r.item} locally.`);
+        showToast(`Updated ${lockedCode} locally.`);
       }
     }
 
@@ -1111,7 +1166,10 @@
     async function decideApproval(idx, newStatus) {
       const w = state.withdrawals[idx];
       if (!w || w.status === "Approved" || w.status === "Rejected") return;
-      const approver = (document.getElementById("approverIdentity").value || "Approver").trim();
+      const approver = (document.getElementById("approverIdentity").value || "").trim();
+      if (!approver) {
+        return showToast("Please enter an Approver Name / Email before approving or rejecting.");
+      }
       const stamp = formatNow();
 
       w.status = newStatus;
