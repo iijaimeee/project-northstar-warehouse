@@ -82,7 +82,7 @@
     }
     .dot.live { background: #34d399; }
 
-    button {
+    button, .photo-link {
       appearance: none;
       border: 1px solid var(--border);
       background: #fff;
@@ -92,6 +92,7 @@
       font-size: 0.84rem;
       font-weight: 600;
       cursor: pointer;
+      text-decoration: none;
       display: inline-flex;
       align-items: center;
       justify-content: center;
@@ -99,8 +100,16 @@
       transition: all 0.15s ease;
     }
 
-    button:hover:not(:disabled) { background: #f8fafc; border-color: #94a3b8; }
+    button:hover:not(:disabled), .photo-link:hover { background: #f8fafc; border-color: #94a3b8; }
     button:disabled { opacity: 0.55; cursor: not-allowed; }
+
+    .photo-link {
+      padding: 4px 10px;
+      font-size: 0.78rem;
+      color: var(--accent);
+      border-color: #99f6e4;
+      background: #f0fdfa;
+    }
 
     button.primary {
       background: var(--accent);
@@ -203,6 +212,12 @@
       background: #fff;
     }
 
+    input[type="file"] {
+      padding: 7px 10px;
+      background: #f8fafc;
+      cursor: pointer;
+    }
+
     input[readonly] {
       background: #f8fafc;
       color: var(--navy);
@@ -277,6 +292,26 @@
     .form-group.full { grid-column: 1 / -1; }
     .hint { font-size: 0.78rem; color: var(--muted); }
 
+    .dr-preview-box {
+      display: none;
+      margin-top: 6px;
+      align-items: center;
+      gap: 12px;
+      padding: 8px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #f8fafc;
+      max-width: 380px;
+    }
+    .dr-preview-box.visible { display: flex; }
+    .dr-preview-box img {
+      width: 64px;
+      height: 64px;
+      object-fit: cover;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+    }
+
     .unit-chips {
       display: flex;
       flex-wrap: wrap;
@@ -350,7 +385,7 @@
     }
 
     .modal.wide {
-      max-width: 860px;
+      max-width: 880px;
     }
 
     .modal-header {
@@ -581,12 +616,24 @@
           <label for="iQty">Quantity Added *</label>
           <input id="iQty" type="number" step="0.01" min="0.01" required />
         </div>
+        <div class="form-group">
+          <label for="iDrPhoto">DR Photo Attachment (Capture / Upload) *</label>
+          <input id="iDrPhoto" type="file" accept="image/*" capture="environment" required onchange="handleDrPhotoSelect(event)" />
+          <span class="hint">On cellphone, tap to open camera and capture signed DR.</span>
+          <div id="drPreviewBox" class="dr-preview-box">
+            <img id="drPreviewImg" src="" alt="DR Preview" />
+            <div>
+              <strong style="font-size:0.82rem; color:var(--navy);">DR Photo Ready</strong>
+              <p id="drPreviewInfo" class="hint"></p>
+            </div>
+          </div>
+        </div>
         <div class="form-group full">
           <label for="iRemarks">Remarks / Material Condition</label>
           <input id="iRemarks" type="text" placeholder="e.g., Complete, no damage, mill cert attached" />
         </div>
         <div class="form-group full">
-          <button type="submit" class="primary action-submit">Log Incoming Delivery</button>
+          <button id="incomingSubmitBtn" type="submit" class="primary action-submit">Log Incoming Delivery</button>
         </div>
       </form>
 
@@ -601,6 +648,7 @@
               <th>Item Description</th>
               <th>Unit</th>
               <th>Qty Added</th>
+              <th>DR Photo</th>
               <th>Remarks</th>
             </tr>
           </thead>
@@ -706,6 +754,7 @@
               <th>Added By</th>
               <th>Supplier / DR #</th>
               <th>Qty Added</th>
+              <th>DR Photo</th>
               <th>Remarks</th>
             </tr>
           </thead>
@@ -730,6 +779,17 @@
           <tbody id="historyWithdrawalsBody"></tbody>
         </table>
       </div>
+    </div>
+  </div>
+
+  <!-- LOCAL PHOTO LIGHTBOX MODAL (FOR DEMO / PREVIEW) -->
+  <div id="photoPreviewModal" class="modal-backdrop" onclick="if(event.target===this)closeModal('photoPreviewModal')">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="photoModalTitle" style="color:var(--navy);">Delivery Receipt Photo</h3>
+        <button onclick="closeModal('photoPreviewModal')">✕</button>
+      </div>
+      <img id="photoModalImg" src="" alt="DR Attachment" style="width:100%; border-radius:8px; border:1px solid var(--border);" />
     </div>
   </div>
 
@@ -758,6 +818,7 @@
 
   <script>
     const STORAGE_KEY = "northstar_warehouse_webapp_url";
+    let pendingDrPhoto = null;
 
     let state = {
       settings: {
@@ -772,6 +833,78 @@
       withdrawals: [],
       incoming: []
     };
+
+    function compressImageFile(file, maxDim = 1400, quality = 0.78) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error("Could not read image file."));
+        reader.onload = ev => {
+          const img = new Image();
+          img.onerror = () => reject(new Error("Invalid image file."));
+          img.onload = () => {
+            let { width, height } = img;
+            if (width > maxDim || height > maxDim) {
+              if (width > height) {
+                height = Math.round((height * maxDim) / width);
+                width = maxDim;
+              } else {
+                width = Math.round((width * maxDim) / height);
+                height = maxDim;
+              }
+            }
+            const canvas = document.createElement("canvas");
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext("2d");
+            ctx.drawImage(img, 0, 0, width, height);
+            const dataUrl = canvas.toDataURL("image/jpeg", quality);
+            resolve({
+              dataUrl,
+              mimeType: "image/jpeg",
+              sizeKb: Math.round((dataUrl.length * 3) / 4 / 1024)
+            });
+          };
+          img.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function handleDrPhotoSelect(e) {
+      const file = e.target.files && e.target.files[0];
+      const box = document.getElementById("drPreviewBox");
+      if (!file) {
+        pendingDrPhoto = null;
+        box.classList.remove("visible");
+        return;
+      }
+
+      try {
+        const compressed = await compressImageFile(file);
+        pendingDrPhoto = compressed;
+        document.getElementById("drPreviewImg").src = compressed.dataUrl;
+        document.getElementById("drPreviewInfo").textContent = `${file.name} (~${compressed.sizeKb} KB compressed)`;
+        box.classList.add("visible");
+      } catch (err) {
+        pendingDrPhoto = null;
+        box.classList.remove("visible");
+        showToast("Could not process DR photo. Please try capturing again.");
+      }
+    }
+
+    function openDataUrlPreview(dataUrl, title) {
+      document.getElementById("photoModalTitle").textContent = title || "Delivery Receipt Photo";
+      document.getElementById("photoModalImg").src = dataUrl;
+      openModal("photoPreviewModal");
+    }
+
+    function renderPhotoCell(photoUrl, label) {
+      if (!photoUrl) return `<span class="hint">—</span>`;
+      if (String(photoUrl).startsWith("data:image/")) {
+        return `<button type="button" class="small" onclick="openDataUrlPreview('${escAttr(photoUrl)}', '${escAttr(label || "DR Photo")}')">View Photo</button>`;
+      }
+      return `<a class="photo-link" href="${escAttr(photoUrl)}" target="_blank" rel="noopener">View Photo</a>`;
+    }
 
     function getCategoryPrefix(categoryName) {
       const cleaned = String(categoryName || "")
@@ -1039,10 +1172,11 @@
               <td><strong>${esc(i.receivedBy)}</strong></td>
               <td>${esc(i.dr)}</td>
               <td><strong>+${i.qty} ${esc(i.unit)}</strong></td>
+              <td>${renderPhotoCell(i.photoUrl, `DR #${i.dr} — ${i.item}`)}</td>
               <td>${esc(i.remarks || "—")}</td>
             </tr>
           `).join("")
-        : `<tr><td colspan="5" class="hint">No incoming delivery logs recorded for this item yet.</td></tr>`;
+        : `<tr><td colspan="6" class="hint">No incoming delivery logs recorded for this item yet.</td></tr>`;
 
       const wBody = document.getElementById("historyWithdrawalsBody");
       wBody.innerHTML = itemWithdrawals.length
@@ -1168,6 +1302,7 @@
           <td>${esc(i.item)}</td>
           <td>${esc(i.unit)}</td>
           <td><strong>+${i.qty}</strong></td>
+          <td>${renderPhotoCell(i.photoUrl, `DR #${i.dr} — ${i.item}`)}</td>
           <td>${esc(i.remarks || "")}</td>
         </tr>
       `).join("");
@@ -1251,6 +1386,7 @@
           item: payload.item,
           unit: payload.unit,
           qty: openingQty,
+          photoUrl: "",
           remarks: "Opening stock on hand"
         });
       }
@@ -1333,6 +1469,14 @@
 
     async function handleIncomingSubmit(e) {
       e.preventDefault();
+      if (!pendingDrPhoto) {
+        return showToast("Please capture or attach a photo of the Delivery Receipt (DR).");
+      }
+
+      const submitBtn = document.getElementById("incomingSubmitBtn");
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Uploading DR Photo...";
+
       const payload = {
         action: "addIncoming",
         timestamp: formatNow(),
@@ -1343,7 +1487,10 @@
         item: document.getElementById("iItem").value,
         unit: document.getElementById("iUnit").value,
         qty: Number(document.getElementById("iQty").value),
-        remarks: document.getElementById("iRemarks").value.trim()
+        remarks: document.getElementById("iRemarks").value.trim(),
+        photoUrl: pendingDrPhoto.dataUrl,
+        photoBase64: pendingDrPhoto.dataUrl,
+        photoMimeType: pendingDrPhoto.mimeType
       };
 
       state.incoming.unshift(payload);
@@ -1352,14 +1499,19 @@
 
       renderAll();
       e.target.reset();
+      pendingDrPhoto = null;
+      document.getElementById("drPreviewBox").classList.remove("visible");
       populateItemSelects();
 
       if (getWebAppUrl()) {
         await postToSheet(payload);
-        setTimeout(syncFromSheet, 1200);
+        setTimeout(syncFromSheet, 2000);
       } else {
-        showToast("Incoming supply logged in Demo Mode.");
+        showToast("Incoming supply & DR photo logged in Demo Mode.");
       }
+
+      submitBtn.disabled = false;
+      submitBtn.textContent = "Log Incoming Delivery";
     }
 
     async function decideApproval(idx, newStatus) {
@@ -1457,6 +1609,7 @@
           item: i["Item Description"] || i["Item Description & Unit"] || "",
           unit: i["Unit"] || "",
           qty: Number(i["Quantity Added"] || 0),
+          photoUrl: i["DR Photo Link"] || "",
           remarks: i["Remarks / Condition"] || ""
         }));
 
