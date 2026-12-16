@@ -82,7 +82,7 @@
     }
     .dot.live { background: #34d399; }
 
-    button, .btn-link {
+    button {
       appearance: none;
       border: 1px solid var(--border);
       background: #fff;
@@ -92,14 +92,13 @@
       font-size: 0.84rem;
       font-weight: 600;
       cursor: pointer;
-      text-decoration: none;
       display: inline-flex;
       align-items: center;
       gap: 6px;
       transition: all 0.15s ease;
     }
 
-    button:hover, .btn-link:hover { background: #f8fafc; border-color: #94a3b8; }
+    button:hover { background: #f8fafc; border-color: #94a3b8; }
 
     button.primary {
       background: var(--accent);
@@ -196,12 +195,18 @@
       background: #fff;
     }
 
+    input[readonly] {
+      background: #f8fafc;
+      color: var(--navy);
+      font-weight: 600;
+    }
+
     .filters input, .filters select { width: auto; min-width: 180px; }
 
     .inline-input {
       padding: 5px 8px;
       font-size: 0.84rem;
-      min-width: 90px;
+      min-width: 85px;
     }
 
     .table-wrap { overflow-x: auto; }
@@ -243,7 +248,7 @@
 
     .form-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
       gap: 14px;
     }
 
@@ -251,6 +256,37 @@
     .form-group label { font-size: 0.83rem; font-weight: 700; color: var(--navy); }
     .form-group.full { grid-column: 1 / -1; }
     .hint { font-size: 0.78rem; color: var(--muted); }
+
+    .unit-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 10px 0 14px;
+    }
+    .unit-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 600;
+    }
+    .unit-chip button {
+      border: none;
+      background: transparent;
+      padding: 0 2px;
+      color: #dc2626;
+      font-size: 0.85rem;
+    }
+
+    .divider {
+      border: 0;
+      border-top: 1px solid #e2e8f0;
+      margin: 24px 0;
+    }
 
     .toast {
       position: fixed;
@@ -348,7 +384,7 @@
       <button class="tab-btn" data-tab="withdraw" onclick="switchTab('withdraw', this)">Request Withdrawal</button>
       <button class="tab-btn" data-tab="approvals" onclick="switchTab('approvals', this)">Approval Queue</button>
       <button class="tab-btn" data-tab="incoming" onclick="switchTab('incoming', this)">Log Incoming Supplies</button>
-      <button class="tab-btn" data-tab="catalog" onclick="switchTab('catalog', this)">Catalog Setup (Add / Edit)</button>
+      <button class="tab-btn" data-tab="catalog" onclick="switchTab('catalog', this)">Catalog Setup (Items &amp; Units)</button>
     </nav>
 
     <!-- TAB 1: MASTER INVENTORY -->
@@ -373,7 +409,8 @@
           <thead>
             <tr>
               <th>Item Code</th>
-              <th>Item Description &amp; Unit</th>
+              <th>Item Description</th>
+              <th>Unit</th>
               <th>Category</th>
               <th>Reorder Level</th>
               <th>Total Added</th>
@@ -397,25 +434,24 @@
           <input id="wRequester" type="text" required placeholder="e.g., Engr. Juan Dela Cruz / ABC Civil" />
         </div>
         <div class="form-group">
-          <label for="wEmail">Requester Email *</label>
-          <input id="wEmail" type="email" required placeholder="name@company.com" />
-        </div>
-        <div class="form-group">
-          <label for="wPackage">Work Area / Package *</label>
+          <label for="wPackage">Package *</label>
           <select id="wPackage" required>
             <option value="CP01">CP01</option>
             <option value="CP02">CP02</option>
-            <option value="CP09">CP09</option>
-            <option value="CP09A">CP09A</option>
+            <option value="CP05">CP05</option>
+            <option value="CP06">CP06</option>
             <option value="CP13A">CP13A</option>
-            <option value="Production & Packing Bldg">Production &amp; Packing Bldg</option>
-            <option value="Central Distribution Warehouse">Central Distribution Warehouse</option>
+            <option value="CP13B">CP13B</option>
           </select>
         </div>
         <div class="form-group">
-          <label for="wItem">Item Description &amp; Unit *</label>
-          <select id="wItem" required onchange="updateStockHint()"></select>
+          <label for="wItem">Item Description *</label>
+          <select id="wItem" required onchange="syncItemUnit('w')"></select>
           <span id="wStockHint" class="hint"></span>
+        </div>
+        <div class="form-group">
+          <label for="wUnit">Unit *</label>
+          <input id="wUnit" type="text" readonly required />
         </div>
         <div class="form-group">
           <label for="wQty">Quantity Requested *</label>
@@ -451,7 +487,8 @@
               <th>Timestamp</th>
               <th>Requester</th>
               <th>Package</th>
-              <th>Item</th>
+              <th>Item Description</th>
+              <th>Unit</th>
               <th>Qty</th>
               <th>Purpose</th>
               <th>Status</th>
@@ -481,8 +518,12 @@
           <input id="iDR" type="text" required placeholder="e.g., DR-2026-0842" />
         </div>
         <div class="form-group">
-          <label for="iItem">Item Description &amp; Unit *</label>
-          <select id="iItem" required></select>
+          <label for="iItem">Item Description *</label>
+          <select id="iItem" required onchange="syncItemUnit('i')"></select>
+        </div>
+        <div class="form-group">
+          <label for="iUnit">Unit *</label>
+          <input id="iUnit" type="text" readonly required />
         </div>
         <div class="form-group">
           <label for="iQty">Quantity Added *</label>
@@ -505,7 +546,8 @@
               <th>Timestamp</th>
               <th>Received By</th>
               <th>Supplier / DR #</th>
-              <th>Item</th>
+              <th>Item Description</th>
+              <th>Unit</th>
               <th>Qty Added</th>
               <th>Remarks</th>
             </tr>
@@ -515,11 +557,21 @@
       </div>
     </section>
 
-    <!-- TAB 5: CATALOG SETUP (ADD / EDIT MASTER ITEMS) -->
+    <!-- TAB 5: CATALOG SETUP (ITEMS & EDITABLE UNITS) -->
     <section id="tab-catalog" class="panel">
-      <h2 style="font-size:1.05rem; color:var(--navy); margin-bottom:4px;">Add New Material to Master Inventory</h2>
+      <h2 style="font-size:1.05rem; color:var(--navy); margin-bottom:4px;">1. Manage Standard Units List</h2>
+      <p class="hint">Add or remove units available in the dropdowns below (synced to the <code>Settings</code> tab in Google Sheets).</p>
+      <div id="unitChips" class="unit-chips"></div>
+      <div style="display:flex; gap:8px; max-width:420px;">
+        <input id="newUnitInput" type="text" placeholder="e.g., roll, sheet, cu.m, bag..." />
+        <button type="button" class="primary" onclick="addUnitOption()">Add Unit</button>
+      </div>
+
+      <hr class="divider" />
+
+      <h2 style="font-size:1.05rem; color:var(--navy); margin-bottom:4px;">2. Add New Material to Master Inventory</h2>
       <p class="hint" style="margin-bottom:14px;">
-        Adds the item to <code>Master_Inventory</code> with live formulas. If you enter an <strong>Opening Stock on Hand</strong>, it automatically creates an auditable <code>OPENING-BALANCE</code> entry in <code>Incoming_Supplies</code>.
+        Adds the item to <code>Master_Inventory</code>. If you enter an <strong>Opening Stock on Hand</strong>, it automatically logs an <code>OPENING-BALANCE</code> entry in <code>Incoming_Supplies</code>.
       </p>
       <form id="catalogForm" onsubmit="handleAddCatalogItem(event)" class="form-grid">
         <div class="form-group">
@@ -527,20 +579,17 @@
           <input id="cCode" type="text" required placeholder="e.g., MAT-CEM-001" />
         </div>
         <div class="form-group">
-          <label for="cItem">Item Description &amp; Unit *</label>
-          <input id="cItem" type="text" required placeholder="e.g., Portland Cement (40kg bag)" />
+          <label for="cItem">Item Description *</label>
+          <input id="cItem" type="text" required placeholder="e.g., Portland Cement (40kg)" />
+        </div>
+        <div class="form-group">
+          <label for="cUnit">Unit *</label>
+          <select id="cUnit" required></select>
         </div>
         <div class="form-group">
           <label for="cCategory">Category *</label>
           <input id="cCategory" type="text" list="categorySuggestions" required placeholder="e.g., Cementitious" />
-          <datalist id="categorySuggestions">
-            <option value="Cementitious"></option>
-            <option value="Rebar & Steel"></option>
-            <option value="Aggregates"></option>
-            <option value="Formworks & Lumber"></option>
-            <option value="Hardware & Consumables"></option>
-            <option value="Electrical & MEP"></option>
-          </datalist>
+          <datalist id="categorySuggestions"></datalist>
         </div>
         <div class="form-group">
           <label for="cReorder">Reorder Level *</label>
@@ -549,7 +598,6 @@
         <div class="form-group">
           <label for="cOpeningQty">Opening Stock on Hand (Optional)</label>
           <input id="cOpeningQty" type="number" step="0.01" min="0" value="0" />
-          <span class="hint">Current physical count in warehouse today</span>
         </div>
         <div class="form-group">
           <label for="cLoggedBy">Entered By (Name / Email)</label>
@@ -560,14 +608,17 @@
         </div>
       </form>
 
-      <h3 style="font-size:0.95rem; color:var(--navy); margin:24px 0 8px;">Edit Existing Catalog Parameters</h3>
-      <p class="hint" style="margin-bottom:10px;">Update Item Code, Category, or Reorder Level below. (To adjust stock quantities, log an Incoming Supply or Withdrawal so the audit trail stays intact.)</p>
+      <hr class="divider" />
+
+      <h3 style="font-size:0.95rem; color:var(--navy); margin-bottom:8px;">3. Edit Existing Catalog Items &amp; Units</h3>
+      <p class="hint" style="margin-bottom:10px;">Edit Item Code, Description, Unit, Category, or Reorder Level inline and click <strong>Save</strong>.</p>
       <div class="table-wrap">
         <table>
           <thead>
             <tr>
               <th>Item Code</th>
-              <th>Item Description &amp; Unit</th>
+              <th>Item Description</th>
+              <th>Unit</th>
               <th>Category</th>
               <th>Reorder Level</th>
               <th>Current Stock</th>
@@ -607,9 +658,14 @@
     const STORAGE_KEY = "northstar_warehouse_webapp_url";
 
     let state = {
+      settings: {
+        units: ["bag", "length", "pc", "cu.m", "sq.m", "kg", "sheet", "roll", "set", "box", "gal", "liter"],
+        categories: ["Cementitious", "Rebar & Steel", "Aggregates", "Formworks & Lumber", "Hardware & Consumables", "Electrical & MEP"],
+        packages: ["CP01", "CP02", "CP05", "CP06", "CP13A", "CP13B"]
+      },
       inventory: [
-        { _rowIndex: 2, code: "MAT-CEM-001", item: "Portland Cement (40kg bag)", category: "Cementitious", reorder: 150, added: 500, approvedOut: 120, pendingOut: 0 },
-        { _rowIndex: 3, code: "MAT-REB-010", item: "10mm Deformed Bar (6m length)", category: "Rebar & Steel", reorder: 300, added: 800, approvedOut: 250, pendingOut: 0 }
+        { _rowIndex: 2, code: "MAT-CEM-001", item: "Portland Cement (40kg)", unit: "bag", category: "Cementitious", reorder: 150, added: 500, approvedOut: 120, pendingOut: 0 },
+        { _rowIndex: 3, code: "MAT-REB-010", item: "10mm Deformed Bar (6m)", unit: "length", category: "Rebar & Steel", reorder: 300, added: 800, approvedOut: 250, pendingOut: 0 }
       ],
       withdrawals: [],
       incoming: []
@@ -656,6 +712,8 @@
     }
 
     function renderAll() {
+      populatePackages();
+      populateUnitsUI();
       populateCategoryFilter();
       populateItemSelects();
       renderKPIs();
@@ -665,13 +723,78 @@
       renderCatalogEditTable();
     }
 
+    function populatePackages() {
+      const pkgSelect = document.getElementById("wPackage");
+      const current = pkgSelect.value;
+      pkgSelect.innerHTML = state.settings.packages
+        .map(p => `<option value="${escAttr(p)}">${esc(p)}</option>`)
+        .join("");
+      if (state.settings.packages.includes(current)) pkgSelect.value = current;
+    }
+
+    function populateUnitsUI() {
+      // Render chips in Catalog Setup
+      const chipsEl = document.getElementById("unitChips");
+      chipsEl.innerHTML = state.settings.units.map((u, idx) => `
+        <span class="unit-chip">
+          ${esc(u)}
+          <button type="button" title="Remove unit" onclick="removeUnitOption(${idx})">✕</button>
+        </span>
+      `).join("");
+
+      // Populate Add Item unit select
+      const cUnit = document.getElementById("cUnit");
+      const curUnit = cUnit.value;
+      cUnit.innerHTML = state.settings.units
+        .map(u => `<option value="${escAttr(u)}">${esc(u)}</option>`)
+        .join("");
+      if (state.settings.units.includes(curUnit)) cUnit.value = curUnit;
+    }
+
+    async function addUnitOption() {
+      const input = document.getElementById("newUnitInput");
+      const val = input.value.trim();
+      if (!val) return;
+      if (state.settings.units.some(u => u.toLowerCase() === val.toLowerCase())) {
+        return showToast("Unit already exists in the list.");
+      }
+      state.settings.units.push(val);
+      input.value = "";
+      populateUnitsUI();
+      renderCatalogEditTable();
+      if (getWebAppUrl()) {
+        await postToSheet({ action: "saveUnitsList", units: state.settings.units });
+      } else {
+        showToast(`Added unit "${val}" locally.`);
+      }
+    }
+
+    async function removeUnitOption(idx) {
+      const removed = state.settings.units.splice(idx, 1)[0];
+      populateUnitsUI();
+      renderCatalogEditTable();
+      if (getWebAppUrl()) {
+        await postToSheet({ action: "saveUnitsList", units: state.settings.units });
+      } else {
+        showToast(`Removed unit "${removed}" locally.`);
+      }
+    }
+
     function populateCategoryFilter() {
       const select = document.getElementById("categoryFilter");
+      const datalist = document.getElementById("categorySuggestions");
       const current = select.value;
-      const cats = [...new Set(state.inventory.map(r => r.category).filter(Boolean))].sort();
+
+      const combinedCats = [...new Set([
+        ...state.settings.categories,
+        ...state.inventory.map(r => r.category).filter(Boolean)
+      ])].sort();
+
       select.innerHTML = `<option value="">All Categories</option>` +
-        cats.map(c => `<option value="${escAttr(c)}">${esc(c)}</option>`).join("");
-      if (cats.includes(current)) select.value = current;
+        combinedCats.map(c => `<option value="${escAttr(c)}">${esc(c)}</option>`).join("");
+      if (combinedCats.includes(current)) select.value = current;
+
+      datalist.innerHTML = combinedCats.map(c => `<option value="${escAttr(c)}"></option>`).join("");
     }
 
     function renderKPIs() {
@@ -707,6 +830,7 @@
           <tr>
             <td><strong>${esc(r.code)}</strong></td>
             <td>${esc(r.item)}</td>
+            <td>${esc(r.unit)}</td>
             <td>${esc(r.category)}</td>
             <td>${r.reorder}</td>
             <td>${r.added}</td>
@@ -723,10 +847,15 @@
       const tbody = document.getElementById("catalogEditBody");
       tbody.innerHTML = state.inventory.map((r, idx) => {
         const soh = r.added - r.approvedOut;
+        const unitOptions = [...new Set([...state.settings.units, r.unit].filter(Boolean))]
+          .map(u => `<option value="${escAttr(u)}" ${u === r.unit ? "selected" : ""}>${esc(u)}</option>`)
+          .join("");
+
         return `
           <tr>
             <td><input id="editCode_${idx}" class="inline-input" type="text" value="${escAttr(r.code)}" /></td>
-            <td><strong>${esc(r.item)}</strong></td>
+            <td><input id="editItem_${idx}" class="inline-input" style="min-width:190px;" type="text" value="${escAttr(r.item)}" /></td>
+            <td><select id="editUnit_${idx}" class="inline-input">${unitOptions}</select></td>
             <td><input id="editCat_${idx}" class="inline-input" type="text" value="${escAttr(r.category)}" /></td>
             <td><input id="editReorder_${idx}" class="inline-input" type="number" step="0.01" value="${r.reorder}" /></td>
             <td><strong>${soh}</strong></td>
@@ -753,8 +882,9 @@
           <tr>
             <td>${esc(w.timestamp)}</td>
             <td>${esc(w.requester)}</td>
-            <td><strong>${esc(w.workArea)}</strong></td>
+            <td><strong>${esc(w.packageName)}</strong></td>
             <td>${esc(w.item)}</td>
+            <td>${esc(w.unit)}</td>
             <td><strong>${w.qty}</strong></td>
             <td>${esc(w.purpose)}</td>
             <td><span class="badge ${badgeClass}">${esc(w.status)}</span></td>
@@ -776,6 +906,7 @@
           <td>${esc(i.receivedBy)}</td>
           <td><strong>${esc(i.dr)}</strong></td>
           <td>${esc(i.item)}</td>
+          <td>${esc(i.unit)}</td>
           <td><strong>+${i.qty}</strong></td>
           <td>${esc(i.remarks || "")}</td>
         </tr>
@@ -788,19 +919,25 @@
         .join("");
       document.getElementById("wItem").innerHTML = options;
       document.getElementById("iItem").innerHTML = options;
-      updateStockHint();
+      syncItemUnit("w");
+      syncItemUnit("i");
     }
 
-    function updateStockHint() {
-      const selected = document.getElementById("wItem").value;
-      const row = state.inventory.find(r => r.item === selected);
-      const hintEl = document.getElementById("wStockHint");
-      if (!row) {
-        hintEl.textContent = "";
-        return;
+    function syncItemUnit(prefix) {
+      const itemSelect = document.getElementById(prefix + "Item");
+      const unitInput = document.getElementById(prefix + "Unit");
+      const row = state.inventory.find(r => r.item === itemSelect.value);
+      unitInput.value = row ? row.unit : "";
+
+      if (prefix === "w") {
+        const hintEl = document.getElementById("wStockHint");
+        if (!row) {
+          hintEl.textContent = "";
+          return;
+        }
+        const soh = row.added - row.approvedOut;
+        hintEl.textContent = `Stock on Hand: ${soh} ${row.unit} (Pending: ${row.pendingOut} ${row.unit})`;
       }
-      const soh = row.added - row.approvedOut;
-      hintEl.textContent = `Current Stock on Hand: ${soh} (Pending requests: ${row.pendingOut})`;
     }
 
     function formatNow() {
@@ -812,14 +949,16 @@
     async function handleAddCatalogItem(e) {
       e.preventDefault();
       const itemDesc = document.getElementById("cItem").value.trim();
-      if (state.inventory.some(r => r.item.toLowerCase() === itemDesc.toLowerCase())) {
-        return showToast("An item with that exact description already exists.");
+      const unitVal = document.getElementById("cUnit").value.trim();
+      if (state.inventory.some(r => r.item.toLowerCase() === itemDesc.toLowerCase() && r.unit.toLowerCase() === unitVal.toLowerCase())) {
+        return showToast("An item with that exact description and unit already exists.");
       }
 
       const payload = {
         action: "addCatalogItem",
         code: document.getElementById("cCode").value.trim(),
         item: itemDesc,
+        unit: unitVal,
         category: document.getElementById("cCategory").value.trim(),
         reorder: Number(document.getElementById("cReorder").value || 0),
         openingQty: Number(document.getElementById("cOpeningQty").value || 0),
@@ -831,6 +970,7 @@
         _rowIndex: state.inventory.length + 2,
         code: payload.code,
         item: payload.item,
+        unit: payload.unit,
         category: payload.category,
         reorder: payload.reorder,
         added: payload.openingQty,
@@ -846,7 +986,7 @@
         await postToSheet(payload);
         setTimeout(syncFromSheet, 1200);
       } else {
-        showToast("Item added in Demo Mode. Connect Sheet API to write to Google Sheets.");
+        showToast("Item added in Demo Mode.");
       }
     }
 
@@ -854,10 +994,14 @@
       const r = state.inventory[idx];
       if (!r) return;
       const newCode = document.getElementById(`editCode_${idx}`).value.trim();
+      const newItem = document.getElementById(`editItem_${idx}`).value.trim();
+      const newUnit = document.getElementById(`editUnit_${idx}`).value.trim();
       const newCat = document.getElementById(`editCat_${idx}`).value.trim();
       const newReorder = Number(document.getElementById(`editReorder_${idx}`).value || 0);
 
       r.code = newCode;
+      r.item = newItem;
+      r.unit = newUnit;
       r.category = newCat;
       r.reorder = newReorder;
       renderAll();
@@ -867,6 +1011,8 @@
           action: "updateCatalogItem",
           rowIndex: r._rowIndex || (idx + 2),
           code: newCode,
+          item: newItem,
+          unit: newUnit,
           category: newCat,
           reorder: newReorder
         });
@@ -882,9 +1028,9 @@
         action: "addWithdrawal",
         timestamp: formatNow(),
         requester: document.getElementById("wRequester").value.trim(),
-        requesterEmail: document.getElementById("wEmail").value.trim(),
-        workArea: document.getElementById("wPackage").value,
+        packageName: document.getElementById("wPackage").value,
         item: document.getElementById("wItem").value,
+        unit: document.getElementById("wUnit").value,
         qty: Number(document.getElementById("wQty").value),
         purpose: document.getElementById("wPurpose").value.trim(),
         status: "Pending",
@@ -918,12 +1064,13 @@
         dr: document.getElementById("iDR").value.trim(),
         drNumber: document.getElementById("iDR").value.trim(),
         item: document.getElementById("iItem").value,
+        unit: document.getElementById("iUnit").value,
         qty: Number(document.getElementById("iQty").value),
         remarks: document.getElementById("iRemarks").value.trim()
       };
 
       state.incoming.unshift(payload);
-      const invRow = state.inventory.find(r => r.item === payload.item);
+      const invRow = state.inventory.find(r => r.item === payload.item && r.unit === payload.unit);
       if (invRow) invRow.added += payload.qty;
 
       renderAll();
@@ -993,10 +1140,15 @@
         const data = await res.json();
         if (!data.ok) throw new Error(data.error || "Sync failed");
 
+        if (data.settings) {
+          state.settings = data.settings;
+        }
+
         state.inventory = (data.inventory || []).map(r => ({
           _rowIndex: r._rowIndex,
           code: r["Item Code"] || "",
-          item: r["Item Description & Unit"] || "",
+          item: r["Item Description"] || r["Item Description & Unit"] || "",
+          unit: r["Unit"] || "",
           category: r["Category"] || "General",
           reorder: Number(r["Reorder Level"] || 0),
           added: Number(r["Total Added"] || 0),
@@ -1008,8 +1160,9 @@
           _rowIndex: w._rowIndex,
           timestamp: formatCellDate(w["Timestamp"]),
           requester: w["Requester / Subcontractor"] || "",
-          workArea: w["Work Area / Package"] || "",
-          item: w["Item Description & Unit"] || "",
+          packageName: w["Package"] || w["Work Area / Package"] || "",
+          item: w["Item Description"] || w["Item Description & Unit"] || "",
+          unit: w["Unit"] || "",
           qty: Number(w["Quantity Requested"] || 0),
           purpose: w["Purpose / Activity"] || "",
           status: w["Approval Status"] || "Pending",
@@ -1021,7 +1174,8 @@
           timestamp: formatCellDate(i["Timestamp"]),
           receivedBy: i["Received By"] || "",
           dr: i["Supplier / DR #"] || "",
-          item: i["Item Description & Unit"] || "",
+          item: i["Item Description"] || i["Item Description & Unit"] || "",
+          unit: i["Unit"] || "",
           qty: Number(i["Quantity Added"] || 0),
           remarks: i["Remarks / Condition"] || ""
         }));
