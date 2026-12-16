@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
   <title>Project Northstar — Warehouse Inventory &amp; Material Control Portal</title>
   <style>
     :root {
@@ -356,7 +357,7 @@
       opacity: 0;
       transform: translateY(10px);
       transition: all 0.2s ease;
-      z-index: 200;
+      z-index: 300;
       max-width: 380px;
     }
     .toast.show { opacity: 1; transform: translateY(0); }
@@ -425,9 +426,73 @@
       color: var(--navy);
       margin: 14px 0 8px;
     }
+
+    /* TEAM ACCESS GATE OVERLAY */
+    .gate-overlay {
+      position: fixed;
+      inset: 0;
+      background: linear-gradient(135deg, var(--navy-dark), #1e293b);
+      z-index: 250;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .gate-overlay.hidden { display: none; }
+
+    .gate-card {
+      background: #fff;
+      border-radius: 14px;
+      max-width: 440px;
+      width: 100%;
+      padding: 28px 24px;
+      box-shadow: 0 20px 45px rgba(0, 0, 0, 0.35);
+      border-top: 5px solid var(--accent);
+    }
+    .gate-card h2 {
+      color: var(--navy);
+      font-size: 1.2rem;
+      margin-bottom: 4px;
+    }
+    .gate-card .sub {
+      color: var(--muted);
+      font-size: 0.84rem;
+      margin-bottom: 18px;
+    }
+    .gate-error {
+      color: var(--warn-text);
+      background: var(--warn-bg);
+      border: 1px solid var(--warn-border);
+      padding: 8px 10px;
+      border-radius: 7px;
+      font-size: 0.82rem;
+      margin-bottom: 12px;
+      display: none;
+    }
   </style>
 </head>
 <body>
+  <!-- TEAM ACCESS GATE -->
+  <div id="accessGate" class="gate-overlay">
+    <div class="gate-card">
+      <h2>Project Northstar — Restricted Portal</h2>
+      <p class="sub">Precepts Electro-Tech Construction Corp. • Authorized Site Team Only</p>
+      <div id="gateError" class="gate-error"></div>
+      <form onsubmit="handleGateUnlock(event)" style="display:flex; flex-direction:column; gap:12px;">
+        <div class="form-group">
+          <label for="gatePasscodeInput">Team Access Passcode *</label>
+          <input id="gatePasscodeInput" type="password" required placeholder="Enter Project Northstar passcode" autocomplete="current-password" />
+        </div>
+        <div class="form-group" id="gateApiGroup">
+          <label for="gateApiInput">Google Sheets Web App URL (Auto-filled if opened via Team Link)</label>
+          <input id="gateApiInput" type="url" placeholder="https://script.google.com/macros/s/AKfycb.../exec" />
+          <span class="hint">Leave blank only if testing Demo Mode locally.</span>
+        </div>
+        <button type="submit" class="primary" style="width:100%; padding:10px;">Unlock Warehouse Portal</button>
+      </form>
+    </div>
+  </div>
+
   <header>
     <div class="header-inner">
       <div class="brand">
@@ -439,8 +504,10 @@
           <span id="connDot" class="dot"></span>
           <span id="connLabel">Demo Mode (Local)</span>
         </span>
+        <button onclick="copyTeamShareLink()">Copy Team Link</button>
         <button onclick="openModal('apiModal')">Connect Sheet API</button>
         <button onclick="syncFromSheet()" class="primary">Sync Now</button>
+        <button onclick="lockPortal()" title="Lock portal on this device">Lock</button>
       </div>
     </div>
   </header>
@@ -782,7 +849,7 @@
     </div>
   </div>
 
-  <!-- LOCAL PHOTO LIGHTBOX MODAL (FOR DEMO / PREVIEW) -->
+  <!-- LOCAL PHOTO LIGHTBOX MODAL -->
   <div id="photoPreviewModal" class="modal-backdrop" onclick="if(event.target===this)closeModal('photoPreviewModal')">
     <div class="modal">
       <div class="modal-header">
@@ -818,6 +885,7 @@
 
   <script>
     const STORAGE_KEY = "northstar_warehouse_webapp_url";
+    const PASSCODE_KEY = "northstar_warehouse_passcode";
     let pendingDrPhoto = null;
 
     let state = {
@@ -833,6 +901,95 @@
       withdrawals: [],
       incoming: []
     };
+
+    function getWebAppUrl() {
+      return (localStorage.getItem(STORAGE_KEY) || "").trim();
+    }
+
+    function getPasscode() {
+      return (localStorage.getItem(PASSCODE_KEY) || "").trim();
+    }
+
+    function bootstrapFromQueryParams() {
+      const params = new URLSearchParams(window.location.search);
+      const apiParam = (params.get("api") || "").trim();
+      const passParam = (params.get("pass") || "").trim();
+
+      if (apiParam) {
+        localStorage.setItem(STORAGE_KEY, apiParam);
+      }
+      if (passParam) {
+        localStorage.setItem(PASSCODE_KEY, passParam);
+      }
+
+      if (apiParam || passParam) {
+        const cleanUrl = window.location.origin + window.location.pathname;
+        window.history.replaceState({}, document.title, cleanUrl);
+      }
+    }
+
+    function initAccessGate() {
+      const savedPass = getPasscode();
+      const savedApi = getWebAppUrl();
+      document.getElementById("gateApiInput").value = savedApi;
+
+      if (savedPass) {
+        document.getElementById("accessGate").classList.add("hidden");
+        return true;
+      }
+      document.getElementById("accessGate").classList.remove("hidden");
+      return false;
+    }
+
+    async function handleGateUnlock(e) {
+      e.preventDefault();
+      const passVal = document.getElementById("gatePasscodeInput").value.trim();
+      const apiVal = document.getElementById("gateApiInput").value.trim();
+      const errBox = document.getElementById("gateError");
+      errBox.style.display = "none";
+
+      if (!passVal) return;
+
+      if (apiVal) {
+        localStorage.setItem(STORAGE_KEY, apiVal);
+      }
+      localStorage.setItem(PASSCODE_KEY, passVal);
+
+      if (getWebAppUrl()) {
+        const ok = await syncFromSheet(true);
+        if (!ok) {
+          localStorage.removeItem(PASSCODE_KEY);
+          errBox.textContent = "Access denied: Invalid Team Passcode or unreachable Web App URL.";
+          errBox.style.display = "block";
+          return;
+        }
+      }
+
+      document.getElementById("accessGate").classList.add("hidden");
+      updateConnectionUI(Boolean(getWebAppUrl()));
+      renderAll();
+    }
+
+    function lockPortal() {
+      localStorage.removeItem(PASSCODE_KEY);
+      document.getElementById("gatePasscodeInput").value = "";
+      document.getElementById("gateApiInput").value = getWebAppUrl();
+      document.getElementById("accessGate").classList.remove("hidden");
+    }
+
+    async function copyTeamShareLink() {
+      const api = getWebAppUrl();
+      if (!api) {
+        return showToast("Connect your Sheet API URL first before copying the team link.");
+      }
+      const shareUrl = `${window.location.origin}${window.location.pathname}?api=${encodeURIComponent(api)}`;
+      try {
+        await navigator.clipboard.writeText(shareUrl);
+        showToast("Team link copied! Share this link + your Team Passcode.");
+      } catch (err) {
+        window.prompt("Copy this Team Link and share it with your site engineers:", shareUrl);
+      }
+    }
 
     function compressImageFile(file, maxDim = 1400, quality = 0.78) {
       return new Promise((resolve, reject) => {
@@ -934,10 +1091,6 @@
     function updateGeneratedCodePreview() {
       const catVal = document.getElementById("cCategory").value;
       document.getElementById("cCodePreview").value = generateNextItemCode(catVal);
-    }
-
-    function getWebAppUrl() {
-      return (localStorage.getItem(STORAGE_KEY) || "").trim();
     }
 
     function updateConnectionUI(isLive) {
@@ -1550,7 +1703,10 @@
           method: "POST",
           mode: "no-cors",
           headers: { "Content-Type": "text/plain;charset=utf-8" },
-          body: JSON.stringify(payload)
+          body: JSON.stringify({
+            ...payload,
+            passcode: getPasscode()
+          })
         });
         showToast("Saved to Google Sheets.");
       } catch (err) {
@@ -1558,18 +1714,30 @@
       }
     }
 
-    async function syncFromSheet() {
+    async function syncFromSheet(silent = false) {
       const url = getWebAppUrl();
       if (!url) {
         updateConnectionUI(false);
         renderAll();
-        showToast("Running in Demo Mode (no Web App URL configured).");
-        return;
+        if (!silent) showToast("Running in Demo Mode (no Web App URL configured).");
+        return false;
       }
 
       try {
-        const res = await fetch(url);
+        const sep = url.includes("?") ? "&" : "?";
+        const fetchUrl = `${url}${sep}pass=${encodeURIComponent(getPasscode())}`;
+        const res = await fetch(fetchUrl);
         const data = await res.json();
+
+        if (data.unauthorized) {
+          updateConnectionUI(false);
+          if (!silent) {
+            showToast("Invalid Team Passcode. Locking portal.");
+            lockPortal();
+          }
+          return false;
+        }
+
         if (!data.ok) throw new Error(data.error || "Sync failed");
 
         if (data.settings) {
@@ -1616,10 +1784,12 @@
         updateConnectionUI(true);
         document.getElementById("lastSyncText").textContent = "Last synced: " + formatNow();
         renderAll();
-        showToast("Synced live data from Google Sheets.");
+        if (!silent) showToast("Synced live data from Google Sheets.");
+        return true;
       } catch (err) {
         updateConnectionUI(false);
-        showToast("Could not read Web App URL. Check deployment access settings.");
+        if (!silent) showToast("Could not read Web App URL. Check deployment access settings.");
+        return false;
       }
     }
 
@@ -1659,9 +1829,11 @@
       return esc(s).replace(/'/g, "&#39;");
     }
 
+    bootstrapFromQueryParams();
+    const unlocked = initAccessGate();
     updateConnectionUI(Boolean(getWebAppUrl()));
     renderAll();
-    if (getWebAppUrl()) syncFromSheet();
+    if (unlocked && getWebAppUrl()) syncFromSheet();
   </script>
 </body>
 </html>
