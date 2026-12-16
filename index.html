@@ -1,0 +1,1082 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Project Northstar — Warehouse Inventory &amp; Material Control Portal</title>
+  <style>
+    :root {
+      --navy: #1b2a4a;
+      --navy-dark: #111b31;
+      --slate: #334155;
+      --muted: #64748b;
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --border: #cbd5e1;
+      --accent: #0f766e;
+      --accent-hover: #115e59;
+      --warn-bg: #fef2f2;
+      --warn-text: #b91c1c;
+      --warn-border: #fecaca;
+      --ok-bg: #ecfdf5;
+      --ok-text: #047857;
+      --ok-border: #a7f3d0;
+      --pend-bg: #fffbeb;
+      --pend-text: #b45309;
+      --pend-border: #fde68a;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--slate);
+      line-height: 1.5;
+    }
+
+    header {
+      background: linear-gradient(135deg, var(--navy-dark), var(--navy));
+      color: #fff;
+      padding: 18px 24px;
+      border-bottom: 4px solid var(--accent);
+    }
+
+    .header-inner {
+      max-width: 1240px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .brand h1 { font-size: 1.25rem; font-weight: 700; letter-spacing: 0.2px; }
+    .brand p { font-size: 0.85rem; color: #cbd5e1; margin-top: 2px; }
+
+    .header-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      border: 1px solid rgba(255,255,255,0.25);
+      background: rgba(255,255,255,0.1);
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #f59e0b;
+    }
+    .dot.live { background: #34d399; }
+
+    button, .btn-link {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--slate);
+      padding: 8px 13px;
+      border-radius: 7px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.15s ease;
+    }
+
+    button:hover, .btn-link:hover { background: #f8fafc; border-color: #94a3b8; }
+
+    button.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    button.primary:hover { background: var(--accent-hover); }
+
+    button.approve {
+      background: #059669;
+      border-color: #059669;
+      color: #fff;
+      padding: 5px 10px;
+      font-size: 0.78rem;
+    }
+    button.reject {
+      background: #dc2626;
+      border-color: #dc2626;
+      color: #fff;
+      padding: 5px 10px;
+      font-size: 0.78rem;
+    }
+
+    .container {
+      max-width: 1240px;
+      margin: 20px auto 48px;
+      padding: 0 20px;
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+
+    .kpi-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+    }
+
+    .kpi-label { font-size: 0.78rem; text-transform: uppercase; color: var(--muted); font-weight: 700; }
+    .kpi-value { font-size: 1.65rem; font-weight: 800; color: var(--navy); margin-top: 4px; }
+    .kpi-sub { font-size: 0.78rem; color: var(--muted); margin-top: 2px; }
+
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 10px;
+    }
+
+    .tab-btn.active {
+      background: var(--navy);
+      color: #fff;
+      border-color: var(--navy);
+    }
+
+    .panel {
+      display: none;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 20px;
+    }
+    .panel.active { display: block; }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .filters { display: flex; flex-wrap: wrap; gap: 10px; }
+
+    input, select, textarea {
+      width: 100%;
+      padding: 9px 11px;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      font-size: 0.9rem;
+      font-family: inherit;
+      color: var(--slate);
+      background: #fff;
+    }
+
+    .filters input, .filters select { width: auto; min-width: 180px; }
+
+    .table-wrap { overflow-x: auto; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 10px 12px;
+      border-bottom: 1px solid #e2e8f0;
+      vertical-align: middle;
+    }
+
+    th {
+      background: #f8fafc;
+      color: var(--navy);
+      font-weight: 700;
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.3px;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 700;
+    }
+    .badge-ok { background: var(--ok-bg); color: var(--ok-text); border: 1px solid var(--ok-border); }
+    .badge-low { background: var(--warn-bg); color: var(--warn-text); border: 1px solid var(--warn-border); }
+    .badge-pending { background: var(--pend-bg); color: var(--pend-text); border: 1px solid var(--pend-border); }
+    .badge-approved { background: var(--ok-bg); color: var(--ok-text); border: 1px solid var(--ok-border); }
+    .badge-rejected { background: var(--warn-bg); color: var(--warn-text); border: 1px solid var(--warn-border); }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 14px;
+    }
+
+    .form-group { display: flex; flex-direction: column; gap: 5px; }
+    .form-group label { font-size: 0.83rem; font-weight: 700; color: var(--navy); }
+    .form-group.full { grid-column: 1 / -1; }
+    .hint { font-size: 0.78rem; color: var(--muted); }
+
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: var(--navy-dark);
+      color: #fff;
+      padding: 12px 16px;
+      border-radius: 8px;
+      font-size: 0.86rem;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+      opacity: 0;
+      transform: translateY(10px);
+      transition: all 0.2s ease;
+      z-index: 200;
+      max-width: 380px;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+
+    /* Modal */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.65);
+      z-index: 150;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+
+    .modal {
+      background: #fff;
+      border-radius: 12px;
+      width: 100%;
+      max-width: 720px;
+      max-height: 90vh;
+      overflow-y: auto;
+      padding: 22px;
+      border: 1px solid var(--border);
+    }
+
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+
+    pre {
+      background: #0f172a;
+      color: #e2e8f0;
+      padding: 14px;
+      border-radius: 8px;
+      font-size: 0.78rem;
+      overflow-x: auto;
+      line-height: 1.45;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-inner">
+      <div class="brand">
+        <h1>Project Northstar — Warehouse &amp; Material Control</h1>
+        <p>Precepts Electro-Tech Construction Corp. • TECO Industrial Park, Mabalacat, Pampanga</p>
+      </div>
+      <div class="header-actions">
+        <span id="connPill" class="status-pill">
+          <span id="connDot" class="dot"></span>
+          <span id="connLabel">Demo Mode (Local)</span>
+        </span>
+        <button onclick="openModal('apiModal')">Connect Sheet API</button>
+        <button onclick="openModal('scriptModal')">Copy Apps Script Backend</button>
+        <button onclick="syncFromSheet()" class="primary">Sync Now</button>
+        <a class="btn-link" href="https://docs.google.com/spreadsheets/d/1nJApUWUnCblXsX7HcEd9AmNDM4eD8wWLRJA1tR2sI1s/edit" target="_blank" rel="noopener">Open Google Sheet</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-label">Catalog Line Items</div>
+        <div id="kpiItems" class="kpi-value">0</div>
+        <div class="kpi-sub">Active Master_Inventory items</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Low Stock Alerts</div>
+        <div id="kpiLow" class="kpi-value">0</div>
+        <div class="kpi-sub">At or below reorder threshold</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Pending Withdrawals</div>
+        <div id="kpiPending" class="kpi-value">0</div>
+        <div class="kpi-sub">Awaiting approval sign-off</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Approved Withdrawals</div>
+        <div id="kpiApproved" class="kpi-value">0</div>
+        <div class="kpi-sub">Deducted from stock on hand</div>
+      </div>
+    </section>
+
+    <nav class="tabs" role="tablist">
+      <button class="tab-btn active" data-tab="inventory" onclick="switchTab('inventory', this)">Live Master Inventory</button>
+      <button class="tab-btn" data-tab="withdraw" onclick="switchTab('withdraw', this)">Request Withdrawal</button>
+      <button class="tab-btn" data-tab="approvals" onclick="switchTab('approvals', this)">Approval Queue</button>
+      <button class="tab-btn" data-tab="incoming" onclick="switchTab('incoming', this)">Log Incoming Supplies</button>
+    </nav>
+
+    <!-- TAB 1: MASTER INVENTORY -->
+    <section id="tab-inventory" class="panel active">
+      <div class="toolbar">
+        <div class="filters">
+          <input id="searchInput" type="search" placeholder="Search item code or description..." oninput="renderInventory()" />
+          <select id="categoryFilter" onchange="renderInventory()">
+            <option value="">All Categories</option>
+            <option value="Cement & Aggregates">Cement &amp; Aggregates</option>
+            <option value="Reinforcing Steel">Reinforcing Steel</option>
+            <option value="Formwork & Hardware">Formwork &amp; Hardware</option>
+          </select>
+          <select id="stockFilter" onchange="renderInventory()">
+            <option value="">All Stock Status</option>
+            <option value="LOW">LOW STOCK - REORDER</option>
+            <option value="OK">OK</option>
+          </select>
+        </div>
+        <span id="lastSyncText" class="hint">Using built-in sample data until Web App URL is connected.</span>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Item Code</th>
+              <th>Item Description &amp; Unit</th>
+              <th>Category</th>
+              <th>Reorder Level</th>
+              <th>Total Added</th>
+              <th>Approved Withdrawals</th>
+              <th>Stock on Hand</th>
+              <th>Pending Req.</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="inventoryBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- TAB 2: REQUEST WITHDRAWAL -->
+    <section id="tab-withdraw" class="panel">
+      <h2 style="font-size:1.05rem; color:var(--navy); margin-bottom:12px;">Submit Material Withdrawal Request</h2>
+      <form id="withdrawForm" onsubmit="handleWithdrawalSubmit(event)" class="form-grid">
+        <div class="form-group">
+          <label for="wRequester">Requester / Subcontractor *</label>
+          <input id="wRequester" type="text" required placeholder="e.g., Engr. Juan Dela Cruz / ABC Civil" />
+        </div>
+        <div class="form-group">
+          <label for="wEmail">Requester Email *</label>
+          <input id="wEmail" type="email" required placeholder="name@company.com" />
+        </div>
+        <div class="form-group">
+          <label for="wPackage">Work Area / Package *</label>
+          <select id="wPackage" required>
+            <option value="CP01">CP01</option>
+            <option value="CP02">CP02</option>
+            <option value="CP09">CP09</option>
+            <option value="CP09A">CP09A</option>
+            <option value="CP13A">CP13A</option>
+            <option value="Production & Packing Bldg">Production &amp; Packing Bldg</option>
+            <option value="Central Distribution Warehouse">Central Distribution Warehouse</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="wItem">Item Description &amp; Unit *</label>
+          <select id="wItem" required onchange="updateStockHint()"></select>
+          <span id="wStockHint" class="hint"></span>
+        </div>
+        <div class="form-group">
+          <label for="wQty">Quantity Requested *</label>
+          <input id="wQty" type="number" step="0.01" min="0.01" required />
+        </div>
+        <div class="form-group full">
+          <label for="wPurpose">Purpose / Construction Activity *</label>
+          <textarea id="wPurpose" rows="2" required placeholder="e.g., Slab-on-grade pouring Grid A-C, Zone 2"></textarea>
+        </div>
+        <div class="form-group full">
+          <button type="submit" class="primary">Submit Withdrawal Request</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- TAB 3: APPROVAL QUEUE -->
+    <section id="tab-approvals" class="panel">
+      <div class="toolbar">
+        <div>
+          <h2 style="font-size:1.05rem; color:var(--navy);">Withdrawal Approval Queue</h2>
+          <p class="hint">Approving or rejecting stamps the approver and exact timestamp (YYYY-MM-DD HH:MM:SS).</p>
+        </div>
+        <div class="form-group" style="min-width:240px;">
+          <label for="approverIdentity">Approver Name / Email</label>
+          <input id="approverIdentity" type="text" value="Engr. James De Leon (RCE)" />
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Timestamp</th>
+              <th>Requester</th>
+              <th>Package</th>
+              <th>Item</th>
+              <th>Qty</th>
+              <th>Purpose</th>
+              <th>Status</th>
+              <th>Approved By / Time</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="approvalsBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- TAB 4: LOG INCOMING SUPPLIES -->
+    <section id="tab-incoming" class="panel">
+      <h2 style="font-size:1.05rem; color:var(--navy); margin-bottom:12px;">Log Incoming Supplies / Delivery</h2>
+      <form id="incomingForm" onsubmit="handleIncomingSubmit(event)" class="form-grid">
+        <div class="form-group">
+          <label for="iReceivedBy">Received By *</label>
+          <input id="iReceivedBy" type="text" required placeholder="Warehouseman / QA-QC Name" />
+        </div>
+        <div class="form-group">
+          <label for="iEmail">Logged By Email *</label>
+          <input id="iEmail" type="email" required placeholder="warehouse@company.com" />
+        </div>
+        <div class="form-group">
+          <label for="iDR">Supplier / Delivery Receipt (DR) # *</label>
+          <input id="iDR" type="text" required placeholder="e.g., DR-2026-0842" />
+        </div>
+        <div class="form-group">
+          <label for="iItem">Item Description &amp; Unit *</label>
+          <select id="iItem" required></select>
+        </div>
+        <div class="form-group">
+          <label for="iQty">Quantity Added *</label>
+          <input id="iQty" type="number" step="0.01" min="0.01" required />
+        </div>
+        <div class="form-group full">
+          <label for="iRemarks">Remarks / Material Condition</label>
+          <input id="iRemarks" type="text" placeholder="e.g., Complete, no damage, mill cert attached" />
+        </div>
+        <div class="form-group full">
+          <button type="submit" class="primary">Log Incoming Delivery</button>
+        </div>
+      </form>
+
+      <h3 style="font-size:0.95rem; color:var(--navy); margin:22px 0 10px;">Recent Incoming Deliveries</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Timestamp</th>
+              <th>Received By</th>
+              <th>Supplier / DR #</th>
+              <th>Item</th>
+              <th>Qty Added</th>
+              <th>Remarks</th>
+            </tr>
+          </thead>
+          <tbody id="incomingBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <!-- API CONNECTION MODAL -->
+  <div id="apiModal" class="modal-backdrop" onclick="if(event.target===this)closeModal('apiModal')">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 style="color:var(--navy);">Connect Google Sheets Web App URL</h3>
+        <button onclick="closeModal('apiModal')">✕</button>
+      </div>
+      <p class="hint" style="margin-bottom:12px;">
+        Paste the deployed Google Apps Script Web App URL ending in <code>/exec</code> for <strong>Project Northstar - Warehouse Inventory &amp; Logs</strong>.
+      </p>
+      <div class="form-group" style="margin-bottom:14px;">
+        <label for="webAppUrlInput">Apps Script Web App URL</label>
+        <input id="webAppUrlInput" type="url" placeholder="https://script.google.com/macros/s/AKfycb.../exec" />
+      </div>
+      <div style="display:flex; gap:8px; justify-content:flex-end;">
+        <button onclick="clearWebAppUrl()">Disconnect (Use Demo)</button>
+        <button class="primary" onclick="saveAndSyncUrl()">Save &amp; Sync Now</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- APPS SCRIPT BACKEND MODAL -->
+  <div id="scriptModal" class="modal-backdrop" onclick="if(event.target===this)closeModal('scriptModal')">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 style="color:var(--navy);">Google Apps Script Backend (Code.gs)</h3>
+        <button onclick="closeModal('scriptModal')">✕</button>
+      </div>
+      <p class="hint" style="margin-bottom:10px;">
+        Paste this into <strong>Extensions → Apps Script</strong> in your Google Sheet, then click <strong>Deploy → New deployment → Web app</strong> (Execute as: <strong>Me</strong>).
+      </p>
+      <div style="margin-bottom:10px;">
+        <button class="primary" onclick="copyScriptCode()">Copy Code.gs</button>
+      </div>
+      <pre id="appsScriptCode">const SS_ID = SpreadsheetApp.getActiveSpreadsheet().getId();
+
+function doGet(e) {
+  const ss = SpreadsheetApp.openById(SS_ID);
+  const inventory = readRows_(ss.getSheetByName("Master_Inventory"));
+  const withdrawals = readRows_(ss.getSheetByName("Withdrawal_Log"));
+  const incoming = readRows_(ss.getSheetByName("Incoming_Supplies"));
+
+  return jsonResponse_({
+    ok: true,
+    inventory,
+    withdrawals,
+    incoming
+  });
+}
+
+function doPost(e) {
+  const ss = SpreadsheetApp.openById(SS_ID);
+  const body = JSON.parse(e.postData.contents || "{}");
+  const action = body.action;
+
+  if (action === "addWithdrawal") {
+    const sheet = ss.getSheetByName("Withdrawal_Log");
+    const ts = new Date();
+    sheet.appendRow([
+      ts,
+      body.requesterEmail || "",
+      body.requester || "",
+      body.workArea || "",
+      body.item || "",
+      Number(body.qty || 0),
+      body.purpose || "",
+      "Pending",
+      "",
+      ""
+    ]);
+    return jsonResponse_({ ok: true, action });
+  }
+
+  if (action === "addIncoming") {
+    const sheet = ss.getSheetByName("Incoming_Supplies");
+    const ts = new Date();
+    sheet.appendRow([
+      ts,
+      body.loggedByEmail || "",
+      body.receivedBy || "",
+      body.drNumber || "",
+      body.item || "",
+      Number(body.qty || 0),
+      body.remarks || ""
+    ]);
+    return jsonResponse_({ ok: true, action });
+  }
+
+  if (action === "updateApproval") {
+    const sheet = ss.getSheetByName("Withdrawal_Log");
+    const rowIndex = Number(body.rowIndex); // 1-based sheet row
+    const status = body.status; // "Approved" or "Rejected"
+    const approver = body.approver || Session.getActiveUser().getEmail() || "Approver";
+    const stamp = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd HH:mm:ss");
+
+    if (rowIndex &gt;= 2) {
+      sheet.getRange(rowIndex, 8).setValue(status);     // Col H: Approval Status
+      sheet.getRange(rowIndex, 9).setValue(approver);   // Col I: Approved By
+      sheet.getRange(rowIndex, 10).setValue(stamp);     // Col J: Approval Timestamp
+    }
+    return jsonResponse_({ ok: true, action, stamp });
+  }
+
+  return jsonResponse_({ ok: false, error: "Unknown action" });
+}
+
+function readRows_(sheet) {
+  if (!sheet) return [];
+  const data = sheet.getDataRange().getValues();
+  if (data.length &lt; 2) return [];
+  const headers = data[0];
+  return data.slice(1).map((r, idx) =&gt; {
+    const obj = { _rowIndex: idx + 2 };
+    headers.forEach((h, i) =&gt; { obj[h] = r[i]; });
+    return obj;
+  });
+}
+
+function jsonResponse_(payload) {
+  return ContentService
+    .createTextOutput(JSON.stringify(payload))
+    .setMimeType(ContentService.MimeType.JSON);
+}</pre>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    const STORAGE_KEY = "northstar_warehouse_webapp_url";
+
+    let state = {
+      inventory: [
+        { code: "MAT-001", item: "Portland Cement (40kg bag)", category: "Cement & Aggregates", reorder: 150, added: 500, approvedOut: 220, pendingOut: 40 },
+        { code: "MAT-002", item: "10mm Deformed Bar (6m length)", category: "Reinforcing Steel", reorder: 120, added: 300, approvedOut: 210, pendingOut: 25 },
+        { code: "MAT-003", item: "16mm Deformed Bar (6m length)", category: "Reinforcing Steel", reorder: 100, added: 250, approvedOut: 90, pendingOut: 0 },
+        { code: "MAT-004", item: "G1 Gravel (cu.m)", category: "Cement & Aggregates", reorder: 40, added: 95, approvedOut: 62, pendingOut: 10 },
+        { code: "MAT-005", item: "Washed Sand (cu.m)", category: "Cement & Aggregates", reorder: 35, added: 80, approvedOut: 38, pendingOut: 0 },
+        { code: "MAT-006", item: "Tie Wire #16 (kg)", category: "Formwork & Hardware", reorder: 50, added: 120, approvedOut: 85, pendingOut: 15 }
+      ],
+      withdrawals: [
+        { _rowIndex: 2, timestamp: "2026-12-15 08:15:00", requester: "Rodel Yongco / Civil Crew A", workArea: "CP02", item: "Portland Cement (40kg bag)", qty: 120, purpose: "Warehouse slab-on-grade pouring", status: "Approved", approvedBy: "Jovito Cabrera Jr.", approvalTime: "2026-12-15 08:40:12" },
+        { _rowIndex: 3, timestamp: "2026-12-15 09:05:00", requester: "Site Foreman — Rebar Team", workArea: "CP09", item: "10mm Deformed Bar (6m length)", qty: 25, purpose: "Stirrups & temperature bars", status: "Pending", approvedBy: "", approvalTime: "" },
+        { _rowIndex: 4, timestamp: "2026-12-15 10:20:00", requester: "Subcon — Masonry Group", workArea: "Production & Packing Bldg", item: "G1 Gravel (cu.m)", qty: 10, purpose: "Lean concrete blinding", status: "Pending", approvedBy: "", approvalTime: "" }
+      ],
+      incoming: [
+        { timestamp: "2026-12-14 07:50:00", receivedBy: "Warehouse Custodian — Northstar", dr: "DR-2026-0810", item: "Portland Cement (40kg bag)", qty: 500, remarks: "Palletized, dry storage" },
+        { timestamp: "2026-12-14 13:15:00", receivedBy: "Warehouse Custodian — Northstar", dr: "DR-2026-0814", item: "10mm Deformed Bar (6m length)", qty: 300, remarks: "Bundled, inspected" }
+      ]
+    };
+
+    function getWebAppUrl() {
+      return (localStorage.getItem(STORAGE_KEY) || "").trim();
+    }
+
+    function updateConnectionUI(isLive) {
+      const pill = document.getElementById("connPill");
+      const dot = document.getElementById("connDot");
+      const label = document.getElementById("connLabel");
+      if (isLive) {
+        dot.classList.add("live");
+        label.textContent = "Live Google Sheets Connected";
+      } else {
+        dot.classList.remove("live");
+        label.textContent = "Demo Mode (Local)";
+      }
+      document.getElementById("webAppUrlInput").value = getWebAppUrl();
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.classList.add("show");
+      setTimeout(() => t.classList.remove("show"), 3200);
+    }
+
+    function openModal(id) {
+      document.getElementById("webAppUrlInput").value = getWebAppUrl();
+      document.getElementById(id).classList.add("open");
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.remove("open");
+    }
+
+    function switchTab(tabName, btnEl) {
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+      if (btnEl) btnEl.classList.add("active");
+      document.querySelectorAll(".panel").forEach(p => p.classList.remove("active"));
+      document.getElementById("tab-" + tabName).classList.add("active");
+    }
+
+    function recomputeInventoryTotals() {
+      state.inventory.forEach(row => {
+        const addedFromLog = state.incoming
+          .filter(i => i.item === row.item)
+          .reduce((sum, i) => sum + Number(i.qty || 0), 0);
+
+        const approvedFromLog = state.withdrawals
+          .filter(w => w.item === row.item && w.status === "Approved")
+          .reduce((sum, w) => sum + Number(w.qty || 0), 0);
+
+        const pendingFromLog = state.withdrawals
+          .filter(w => w.item === row.item && w.status === "Pending")
+          .reduce((sum, w) => sum + Number(w.qty || 0), 0);
+
+        if (!getWebAppUrl()) {
+          // In demo mode, keep baseline + newly added logs
+          row.approvedOut = approvedFromLog;
+          row.pendingOut = pendingFromLog;
+        } else {
+          row.added = addedFromLog;
+          row.approvedOut = approvedFromLog;
+          row.pendingOut = pendingFromLog;
+        }
+      });
+    }
+
+    function renderAll() {
+      recomputeInventoryTotals();
+      populateItemSelects();
+      renderKPIs();
+      renderInventory();
+      renderApprovals();
+      renderIncoming();
+    }
+
+    function renderKPIs() {
+      const lowCount = state.inventory.filter(r => (r.added - r.approvedOut) <= r.reorder).length;
+      const pendingCount = state.withdrawals.filter(w => w.status === "Pending").length;
+      const approvedCount = state.withdrawals.filter(w => w.status === "Approved").length;
+
+      document.getElementById("kpiItems").textContent = state.inventory.length;
+      document.getElementById("kpiLow").textContent = lowCount;
+      document.getElementById("kpiPending").textContent = pendingCount;
+      document.getElementById("kpiApproved").textContent = approvedCount;
+    }
+
+    function renderInventory() {
+      const q = (document.getElementById("searchInput").value || "").toLowerCase().trim();
+      const cat = document.getElementById("categoryFilter").value;
+      const st = document.getElementById("stockFilter").value;
+
+      const filtered = state.inventory.filter(r => {
+        const soh = r.added - r.approvedOut;
+        const isLow = soh <= r.reorder;
+        const matchText = !q || r.code.toLowerCase().includes(q) || r.item.toLowerCase().includes(q);
+        const matchCat = !cat || r.category === cat;
+        const matchSt = !st || (st === "LOW" && isLow) || (st === "OK" && !isLow);
+        return matchText && matchCat && matchSt;
+      });
+
+      const tbody = document.getElementById("inventoryBody");
+      tbody.innerHTML = filtered.map(r => {
+        const soh = r.added - r.approvedOut;
+        const isLow = soh <= r.reorder;
+        return `
+          <tr>
+            <td><strong>${esc(r.code)}</strong></td>
+            <td>${esc(r.item)}</td>
+            <td>${esc(r.category)}</td>
+            <td>${r.reorder}</td>
+            <td>${r.added}</td>
+            <td>${r.approvedOut}</td>
+            <td><strong>${soh}</strong></td>
+            <td>${r.pendingOut}</td>
+            <td><span class="badge ${isLow ? "badge-low" : "badge-ok"}">${isLow ? "LOW STOCK - REORDER" : "OK"}</span></td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function renderApprovals() {
+      const tbody = document.getElementById("approvalsBody");
+      tbody.innerHTML = state.withdrawals.map((w, idx) => {
+        const badgeClass = w.status === "Approved"
+          ? "badge-approved"
+          : w.status === "Rejected"
+            ? "badge-rejected"
+            : "badge-pending";
+
+        const stampText = w.approvedBy
+          ? `${esc(w.approvedBy)}<br><span class="hint">${esc(w.approvalTime || "")}</span>`
+          : `<span class="hint">—</span>`;
+
+        return `
+          <tr>
+            <td>${esc(w.timestamp)}</td>
+            <td>${esc(w.requester)}</td>
+            <td><strong>${esc(w.workArea)}</strong></td>
+            <td>${esc(w.item)}</td>
+            <td><strong>${w.qty}</strong></td>
+            <td>${esc(w.purpose)}</td>
+            <td><span class="badge ${badgeClass}">${esc(w.status)}</span></td>
+            <td>${stampText}</td>
+            <td>
+              <button class="approve" onclick="decideApproval(${idx}, 'Approved')">Approve</button>
+              <button class="reject" onclick="decideApproval(${idx}, 'Rejected')">Reject</button>
+            </td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function renderIncoming() {
+      const tbody = document.getElementById("incomingBody");
+      tbody.innerHTML = state.incoming.map(i => `
+        <tr>
+          <td>${esc(i.timestamp)}</td>
+          <td>${esc(i.receivedBy)}</td>
+          <td><strong>${esc(i.dr)}</strong></td>
+          <td>${esc(i.item)}</td>
+          <td><strong>+${i.qty}</strong></td>
+          <td>${esc(i.remarks || "")}</td>
+        </tr>
+      `).join("");
+    }
+
+    function populateItemSelects() {
+      const options = state.inventory
+        .map(r => `<option value="${escAttr(r.item)}">${esc(r.item)}</option>`)
+        .join("");
+      document.getElementById("wItem").innerHTML = options;
+      document.getElementById("iItem").innerHTML = options;
+      updateStockHint();
+    }
+
+    function updateStockHint() {
+      const selected = document.getElementById("wItem").value;
+      const row = state.inventory.find(r => r.item === selected);
+      const hintEl = document.getElementById("wStockHint");
+      if (!row) {
+        hintEl.textContent = "";
+        return;
+      }
+      const soh = row.added - row.approvedOut;
+      hintEl.textContent = `Current Stock on Hand: ${soh} (Pending requests: ${row.pendingOut})`;
+    }
+
+    function formatNow() {
+      const d = new Date();
+      const pad = n => String(n).padStart(2, "0");
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+    }
+
+    async function handleWithdrawalSubmit(e) {
+      e.preventDefault();
+      const payload = {
+        action: "addWithdrawal",
+        timestamp: formatNow(),
+        requester: document.getElementById("wRequester").value.trim(),
+        requesterEmail: document.getElementById("wEmail").value.trim(),
+        workArea: document.getElementById("wPackage").value,
+        item: document.getElementById("wItem").value,
+        qty: Number(document.getElementById("wQty").value),
+        purpose: document.getElementById("wPurpose").value.trim(),
+        status: "Pending",
+        approvedBy: "",
+        approvalTime: ""
+      };
+
+      state.withdrawals.unshift({
+        _rowIndex: state.withdrawals.length + 2,
+        ...payload
+      });
+      renderAll();
+      e.target.reset();
+      populateItemSelects();
+
+      if (getWebAppUrl()) {
+        await postToSheet(payload);
+        await syncFromSheet();
+      } else {
+        showToast("Withdrawal added in Demo Mode. Connect Sheet API to save to Google Sheets.");
+      }
+    }
+
+    async function handleIncomingSubmit(e) {
+      e.preventDefault();
+      const payload = {
+        action: "addIncoming",
+        timestamp: formatNow(),
+        receivedBy: document.getElementById("iReceivedBy").value.trim(),
+        loggedByEmail: document.getElementById("iEmail").value.trim(),
+        dr: document.getElementById("iDR").value.trim(),
+        drNumber: document.getElementById("iDR").value.trim(),
+        item: document.getElementById("iItem").value,
+        qty: Number(document.getElementById("iQty").value),
+        remarks: document.getElementById("iRemarks").value.trim()
+      };
+
+      state.incoming.unshift(payload);
+      const invRow = state.inventory.find(r => r.item === payload.item);
+      if (invRow && !getWebAppUrl()) invRow.added += payload.qty;
+
+      renderAll();
+      e.target.reset();
+      populateItemSelects();
+
+      if (getWebAppUrl()) {
+        await postToSheet(payload);
+        await syncFromSheet();
+      } else {
+        showToast("Incoming supply logged in Demo Mode.");
+      }
+    }
+
+    async function decideApproval(idx, newStatus) {
+      const w = state.withdrawals[idx];
+      if (!w) return;
+      const approver = (document.getElementById("approverIdentity").value || "Approver").trim();
+      const stamp = formatNow();
+
+      w.status = newStatus;
+      w.approvedBy = approver;
+      w.approvalTime = stamp;
+      renderAll();
+
+      if (getWebAppUrl()) {
+        await postToSheet({
+          action: "updateApproval",
+          rowIndex: w._rowIndex || (idx + 2),
+          status: newStatus,
+          approver,
+          stamp
+        });
+        await syncFromSheet();
+      } else {
+        showToast(`Marked as ${newStatus} by ${approver} at ${stamp}.`);
+      }
+    }
+
+    async function postToSheet(payload) {
+      const url = getWebAppUrl();
+      if (!url) return;
+      try {
+        await fetch(url, {
+          method: "POST",
+          mode: "no-cors",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify(payload)
+        });
+        showToast("Sent update to Google Sheets.");
+      } catch (err) {
+        showToast("Error sending update to Google Sheets.");
+      }
+    }
+
+    async function syncFromSheet() {
+      const url = getWebAppUrl();
+      if (!url) {
+        updateConnectionUI(false);
+        renderAll();
+        showToast("Running in Demo Mode (no Web App URL configured).");
+        return;
+      }
+
+      try {
+        const res = await fetch(url);
+        const data = await res.json();
+        if (!data.ok) throw new Error(data.error || "Sync failed");
+
+        if (Array.isArray(data.inventory) && data.inventory.length) {
+          state.inventory = data.inventory.map(r => ({
+            code: r["Item Code"] || "",
+            item: r["Item Description & Unit"] || "",
+            category: r["Category"] || "General",
+            reorder: Number(r["Reorder Level"] || 0),
+            added: Number(r["Total Added"] || 0),
+            approvedOut: Number(r["Total Approved Withdrawals"] || 0),
+            pendingOut: Number(r["Pending Requests"] || 0)
+          }));
+        }
+
+        if (Array.isArray(data.withdrawals)) {
+          state.withdrawals = data.withdrawals.map(w => ({
+            _rowIndex: w._rowIndex,
+            timestamp: formatCellDate(w["Timestamp"]),
+            requester: w["Requester / Subcontractor"] || "",
+            workArea: w["Work Area / Package"] || "",
+            item: w["Item Description & Unit"] || "",
+            qty: Number(w["Quantity Requested"] || 0),
+            purpose: w["Purpose / Activity"] || "",
+            status: w["Approval Status"] || "Pending",
+            approvedBy: w["Approved By"] || "",
+            approvalTime: formatCellDate(w["Approval Timestamp"])
+          }));
+        }
+
+        if (Array.isArray(data.incoming)) {
+          state.incoming = data.incoming.map(i => ({
+            timestamp: formatCellDate(i["Timestamp"]),
+            receivedBy: i["Received By"] || "",
+            dr: i["Supplier / DR #"] || "",
+            item: i["Item Description & Unit"] || "",
+            qty: Number(i["Quantity Added"] || 0),
+            remarks: i["Remarks / Condition"] || ""
+          }));
+        }
+
+        updateConnectionUI(true);
+        document.getElementById("lastSyncText").textContent = "Last synced: " + formatNow();
+        renderAll();
+        showToast("Synced live data from Google Sheets.");
+      } catch (err) {
+        updateConnectionUI(false);
+        showToast("Could not read Web App URL. Check deployment access settings.");
+      }
+    }
+
+    function formatCellDate(val) {
+      if (!val) return "";
+      const d = new Date(val);
+      if (isNaN(d.getTime())) return String(val);
+      const pad = n => String(n).padStart(2, "0");
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+    }
+
+    function saveAndSyncUrl() {
+      const val = document.getElementById("webAppUrlInput").value.trim();
+      if (!val) return showToast("Please enter a valid /exec Web App URL.");
+      localStorage.setItem(STORAGE_KEY, val);
+      closeModal("apiModal");
+      syncFromSheet();
+    }
+
+    function clearWebAppUrl() {
+      localStorage.removeItem(STORAGE_KEY);
+      closeModal("apiModal");
+      updateConnectionUI(false);
+      renderAll();
+      showToast("Switched back to Demo Mode.");
+    }
+
+    function copyScriptCode() {
+      const code = document.getElementById("appsScriptCode").textContent;
+      navigator.clipboard.writeText(code).then(() => {
+        showToast("Apps Script Code.gs copied to clipboard.");
+      });
+    }
+
+    function esc(s) {
+      return String(s ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function escAttr(s) {
+      return esc(s).replace(/'/g, "&#39;");
+    }
+
+    updateConnectionUI(Boolean(getWebAppUrl()));
+    renderAll();
+    if (getWebAppUrl()) syncFromSheet();
+  </script>
+</body>
+</html>
