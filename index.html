@@ -98,14 +98,15 @@
       transition: all 0.15s ease;
     }
 
-    button:hover { background: #f8fafc; border-color: #94a3b8; }
+    button:hover:not(:disabled) { background: #f8fafc; border-color: #94a3b8; }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
 
     button.primary {
       background: var(--accent);
       border-color: var(--accent);
       color: #fff;
     }
-    button.primary:hover { background: var(--accent-hover); }
+    button.primary:hover:not(:disabled) { background: var(--accent-hover); }
 
     button.approve {
       background: #059669;
@@ -472,7 +473,7 @@
       <div class="toolbar">
         <div>
           <h2 style="font-size:1.05rem; color:var(--navy);">Withdrawal Approval Queue</h2>
-          <p class="hint">Approving or rejecting stamps the approver and exact timestamp (YYYY-MM-DD HH:MM:SS).</p>
+          <p class="hint">Approving or rejecting stamps the approver and exact timestamp (YYYY-MM-DD HH:MM:SS) and locks the row.</p>
         </div>
         <div class="form-group" style="min-width:240px;">
           <label for="approverIdentity">Approver Name / Email</label>
@@ -508,10 +509,6 @@
         <div class="form-group">
           <label for="iReceivedBy">Received By *</label>
           <input id="iReceivedBy" type="text" required placeholder="Warehouseman / QA-QC Name" />
-        </div>
-        <div class="form-group">
-          <label for="iEmail">Logged By Email *</label>
-          <input id="iEmail" type="email" required placeholder="warehouse@company.com" />
         </div>
         <div class="form-group">
           <label for="iDR">Supplier / Delivery Receipt (DR) # *</label>
@@ -664,8 +661,8 @@
         packages: ["CP01", "CP02", "CP05", "CP06", "CP13A", "CP13B"]
       },
       inventory: [
-        { _rowIndex: 2, code: "MAT-CEM-001", item: "Portland Cement (40kg)", unit: "bag", category: "Cementitious", reorder: 150, added: 500, baseApprovedOut: 120, approvedOut: 120, pendingOut: 0 },
-        { _rowIndex: 3, code: "MAT-REB-010", item: "10mm Deformed Bar (6m)", unit: "length", category: "Rebar & Steel", reorder: 300, added: 800, baseApprovedOut: 250, approvedOut: 250, pendingOut: 0 }
+        { _rowIndex: 2, code: "MAT-CEM-001", item: "Portland Cement (40kg)", unit: "bag", category: "Cementitious", reorder: 150, added: 500, approvedOut: 0, pendingOut: 0 },
+        { _rowIndex: 3, code: "MAT-REB-010", item: "10mm Deformed Bar (6m)", unit: "length", category: "Rebar & Steel", reorder: 300, added: 800, approvedOut: 0, pendingOut: 0 }
       ],
       withdrawals: [],
       incoming: []
@@ -711,8 +708,30 @@
       document.getElementById("tab-" + tabName).classList.add("active");
     }
 
+    function recomputeInventoryTotals() {
+      state.inventory.forEach(row => {
+        const addedFromLog = state.incoming
+          .filter(i => i.item === row.item && i.unit === row.unit)
+          .reduce((sum, i) => sum + Number(i.qty || 0), 0);
+
+        const approvedFromLog = state.withdrawals
+          .filter(w => w.item === row.item && w.unit === row.unit && w.status === "Approved")
+          .reduce((sum, w) => sum + Number(w.qty || 0), 0);
+
+        const pendingFromLog = state.withdrawals
+          .filter(w => w.item === row.item && w.unit === row.unit && w.status === "Pending")
+          .reduce((sum, w) => sum + Number(w.qty || 0), 0);
+
+        if (getWebAppUrl()) {
+          row.added = addedFromLog;
+        }
+        row.approvedOut = approvedFromLog;
+        row.pendingOut = pendingFromLog;
+      });
+    }
+
     function renderAll() {
-      recomputeStockTotals();
+      recomputeInventoryTotals();
       populatePackages();
       populateUnitsUI();
       populateCategoryFilter();
@@ -722,25 +741,6 @@
       renderApprovals();
       renderIncoming();
       renderCatalogEditTable();
-    }
-
-    // Computes live approved withdrawals and pending requests for every inventory row
-    function recomputeStockTotals() {
-      const isLive = Boolean(getWebAppUrl());
-      state.inventory.forEach(row => {
-        const baselineApproved = Number(row.baseApprovedOut ?? row.approvedOut ?? 0);
-        const sessionApproved = state.withdrawals
-          .filter(w => w.item === row.item && (!row.unit || !w.unit || w.unit === row.unit) && w.status === "Approved")
-          .reduce((sum, w) => sum + Number(w.qty || 0), 0);
-
-        const sessionPending = state.withdrawals
-          .filter(w => w.item === row.item && (!row.unit || !w.unit || w.unit === row.unit) && w.status === "Pending")
-          .reduce((sum, w) => sum + Number(w.qty || 0), 0);
-
-        // In Live mode, Master_Inventory already reflects sheet formulas; in Demo mode, add newly approved session withdrawals
-        row.approvedOut = isLive ? baselineApproved : (baselineApproved + sessionApproved);
-        row.pendingOut = isLive ? Number(row.pendingOut || 0) : sessionPending;
-      });
     }
 
     function populatePackages() {
@@ -753,7 +753,6 @@
     }
 
     function populateUnitsUI() {
-      // Render chips in Catalog Setup
       const chipsEl = document.getElementById("unitChips");
       chipsEl.innerHTML = state.settings.units.map((u, idx) => `
         <span class="unit-chip">
@@ -762,7 +761,6 @@
         </span>
       `).join("");
 
-      // Populate Add Item unit select
       const cUnit = document.getElementById("cUnit");
       const curUnit = cUnit.value;
       cUnit.innerHTML = state.settings.units
@@ -888,6 +886,7 @@
     function renderApprovals() {
       const tbody = document.getElementById("approvalsBody");
       tbody.innerHTML = state.withdrawals.map((w, idx) => {
+        const isDecided = w.status === "Approved" || w.status === "Rejected";
         const badgeClass = w.status === "Approved"
           ? "badge-approved"
           : w.status === "Rejected"
@@ -898,12 +897,11 @@
           ? `${esc(w.approvedBy)}<br><span class="hint">${esc(w.approvalTime || "")}</span>`
           : `<span class="hint">—</span>`;
 
-        const isDecided = w.status === "Approved" || w.status === "Rejected";
-        const actionCell = isDecided
-          ? `<button type="button" class="small" disabled style="opacity:0.65; cursor:not-allowed;">Locked</button>`
+        const actionButtons = isDecided
+          ? `<button class="small" disabled>Locked</button>`
           : `
-              <button type="button" class="approve" onclick="decideApproval(${idx}, 'Approved')">Approve</button>
-              <button type="button" class="reject" onclick="decideApproval(${idx}, 'Rejected')">Reject</button>
+              <button class="approve" onclick="decideApproval(${idx}, 'Approved')">Approve</button>
+              <button class="reject" onclick="decideApproval(${idx}, 'Rejected')">Reject</button>
             `;
 
         return `
@@ -917,10 +915,25 @@
             <td>${esc(w.purpose)}</td>
             <td><span class="badge ${badgeClass}">${esc(w.status)}</span></td>
             <td>${stampText}</td>
-            <td>${actionCell}</td>
+            <td>${actionButtons}</td>
           </tr>
         `;
       }).join("");
+    }
+
+    function renderIncoming() {
+      const tbody = document.getElementById("incomingBody");
+      tbody.innerHTML = state.incoming.map(i => `
+        <tr>
+          <td>${esc(i.timestamp)}</td>
+          <td>${esc(i.receivedBy)}</td>
+          <td><strong>${esc(i.dr)}</strong></td>
+          <td>${esc(i.item)}</td>
+          <td>${esc(i.unit)}</td>
+          <td><strong>+${i.qty}</strong></td>
+          <td>${esc(i.remarks || "")}</td>
+        </tr>
+      `).join("");
     }
 
     function populateItemSelects() {
@@ -1070,7 +1083,7 @@
         action: "addIncoming",
         timestamp: formatNow(),
         receivedBy: document.getElementById("iReceivedBy").value.trim(),
-        loggedByEmail: document.getElementById("iEmail").value.trim(),
+        loggedByEmail: "",
         dr: document.getElementById("iDR").value.trim(),
         drNumber: document.getElementById("iDR").value.trim(),
         item: document.getElementById("iItem").value,
@@ -1081,7 +1094,7 @@
 
       state.incoming.unshift(payload);
       const invRow = state.inventory.find(r => r.item === payload.item && r.unit === payload.unit);
-      if (invRow) invRow.added += payload.qty;
+      if (invRow && !getWebAppUrl()) invRow.added += payload.qty;
 
       renderAll();
       e.target.reset();
@@ -1104,15 +1117,6 @@
       w.status = newStatus;
       w.approvedBy = approver;
       w.approvalTime = stamp;
-
-      // Immediately deduct approved withdrawal from Stock on Hand in Demo Mode
-      if (!getWebAppUrl() && newStatus === "Approved") {
-        const invRow = state.inventory.find(r => r.item === w.item && (!w.unit || !r.unit || r.unit === w.unit));
-        if (invRow) {
-          invRow.baseApprovedOut = Number(invRow.baseApprovedOut ?? invRow.approvedOut ?? 0) + Number(w.qty || 0);
-        }
-      }
-
       renderAll();
 
       if (getWebAppUrl()) {
@@ -1163,21 +1167,17 @@
           state.settings = data.settings;
         }
 
-        state.inventory = (data.inventory || []).map(r => {
-          const approvedVal = Number(r["Total Approved Withdrawals"] || 0);
-          return {
-            _rowIndex: r._rowIndex,
-            code: r["Item Code"] || "",
-            item: r["Item Description"] || r["Item Description & Unit"] || "",
-            unit: r["Unit"] || "",
-            category: r["Category"] || "General",
-            reorder: Number(r["Reorder Level"] || 0),
-            added: Number(r["Total Added"] || 0),
-            baseApprovedOut: approvedVal,
-            approvedOut: approvedVal,
-            pendingOut: Number(r["Pending Requests"] || 0)
-          };
-        });
+        state.inventory = (data.inventory || []).map(r => ({
+          _rowIndex: r._rowIndex,
+          code: r["Item Code"] || "",
+          item: r["Item Description"] || r["Item Description & Unit"] || "",
+          unit: r["Unit"] || "",
+          category: r["Category"] || "General",
+          reorder: Number(r["Reorder Level"] || 0),
+          added: Number(r["Total Added"] || 0),
+          approvedOut: Number(r["Total Approved Withdrawals"] || 0),
+          pendingOut: Number(r["Pending Requests"] || 0)
+        }));
 
         state.withdrawals = (data.withdrawals || []).map(w => ({
           _rowIndex: w._rowIndex,
