@@ -349,11 +349,46 @@
       border: 1px solid var(--border);
     }
 
+    .modal.wide {
+      max-width: 860px;
+    }
+
     .modal-header {
       display: flex;
       justify-content: space-between;
       align-items: center;
       margin-bottom: 14px;
+    }
+
+    .summary-strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px;
+      margin-bottom: 16px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 12px;
+    }
+
+    .summary-box .s-label {
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      color: var(--muted);
+      font-weight: 700;
+    }
+    .summary-box .s-val {
+      font-size: 1.1rem;
+      font-weight: 800;
+      color: var(--navy);
+      margin-top: 2px;
+    }
+
+    .section-title {
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: var(--navy);
+      margin: 14px 0 8px;
     }
   </style>
 </head>
@@ -438,6 +473,7 @@
               <th>Stock on Hand</th>
               <th>Pending Req.</th>
               <th>Status</th>
+              <th>History</th>
             </tr>
           </thead>
           <tbody id="inventoryBody"></tbody>
@@ -648,6 +684,55 @@
     </section>
   </main>
 
+  <!-- ITEM MOVEMENT HISTORY MODAL -->
+  <div id="historyModal" class="modal-backdrop" onclick="if(event.target===this)closeModal('historyModal')">
+    <div class="modal wide">
+      <div class="modal-header">
+        <div>
+          <h3 id="historyTitle" style="color:var(--navy);">Item Movement History</h3>
+          <p id="historySubtitle" class="hint"></p>
+        </div>
+        <button onclick="closeModal('historyModal')">✕</button>
+      </div>
+
+      <div id="historySummary" class="summary-strip"></div>
+
+      <div class="section-title">Incoming Supplies (Added Stock)</div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Date / Time</th>
+              <th>Added By</th>
+              <th>Supplier / DR #</th>
+              <th>Qty Added</th>
+              <th>Remarks</th>
+            </tr>
+          </thead>
+          <tbody id="historyIncomingBody"></tbody>
+        </table>
+      </div>
+
+      <div class="section-title">Withdrawals (Requested &amp; Approved)</div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Date / Time</th>
+              <th>Withdrawn By</th>
+              <th>Package</th>
+              <th>Qty</th>
+              <th>Status</th>
+              <th>Approved By / Time</th>
+              <th>Purpose</th>
+            </tr>
+          </thead>
+          <tbody id="historyWithdrawalsBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
   <!-- API CONNECTION MODAL -->
   <div id="apiModal" class="modal-backdrop" onclick="if(event.target===this)closeModal('apiModal')">
     <div class="modal">
@@ -743,7 +828,9 @@
     }
 
     function openModal(id) {
-      document.getElementById("webAppUrlInput").value = getWebAppUrl();
+      if (id === "apiModal") {
+        document.getElementById("webAppUrlInput").value = getWebAppUrl();
+      }
       document.getElementById(id).classList.add("open");
     }
 
@@ -895,6 +982,7 @@
       tbody.innerHTML = filtered.map(r => {
         const soh = r.added - r.approvedOut;
         const isLow = soh <= r.reorder;
+        const realIdx = state.inventory.indexOf(r);
         return `
           <tr>
             <td><strong>${esc(r.code)}</strong></td>
@@ -907,9 +995,82 @@
             <td><strong>${soh}</strong></td>
             <td>${r.pendingOut}</td>
             <td><span class="badge ${isLow ? "badge-low" : "badge-ok"}">${isLow ? "LOW STOCK - REORDER" : "OK"}</span></td>
+            <td><button class="small" onclick="openItemHistory(${realIdx})">View</button></td>
           </tr>
         `;
       }).join("");
+    }
+
+    function openItemHistory(idx) {
+      const r = state.inventory[idx];
+      if (!r) return;
+
+      const itemIncoming = state.incoming.filter(i => i.item === r.item && i.unit === r.unit);
+      const itemWithdrawals = state.withdrawals.filter(w => w.item === r.item && w.unit === r.unit);
+      const soh = r.added - r.approvedOut;
+
+      document.getElementById("historyTitle").textContent = `${r.code} — ${r.item}`;
+      document.getElementById("historySubtitle").textContent = `Category: ${r.category} • Unit: ${r.unit} • Reorder Level: ${r.reorder}`;
+
+      document.getElementById("historySummary").innerHTML = `
+        <div class="summary-box">
+          <div class="s-label">Total Added</div>
+          <div class="s-val">+${r.added} ${esc(r.unit)}</div>
+        </div>
+        <div class="summary-box">
+          <div class="s-label">Approved Withdrawn</div>
+          <div class="s-val">-${r.approvedOut} ${esc(r.unit)}</div>
+        </div>
+        <div class="summary-box">
+          <div class="s-label">Pending Requests</div>
+          <div class="s-val">${r.pendingOut} ${esc(r.unit)}</div>
+        </div>
+        <div class="summary-box">
+          <div class="s-label">Stock on Hand</div>
+          <div class="s-val">${soh} ${esc(r.unit)}</div>
+        </div>
+      `;
+
+      const incBody = document.getElementById("historyIncomingBody");
+      incBody.innerHTML = itemIncoming.length
+        ? itemIncoming.map(i => `
+            <tr>
+              <td>${esc(i.timestamp)}</td>
+              <td><strong>${esc(i.receivedBy)}</strong></td>
+              <td>${esc(i.dr)}</td>
+              <td><strong>+${i.qty} ${esc(i.unit)}</strong></td>
+              <td>${esc(i.remarks || "—")}</td>
+            </tr>
+          `).join("")
+        : `<tr><td colspan="5" class="hint">No incoming delivery logs recorded for this item yet.</td></tr>`;
+
+      const wBody = document.getElementById("historyWithdrawalsBody");
+      wBody.innerHTML = itemWithdrawals.length
+        ? itemWithdrawals.map(w => {
+            const badgeClass = w.status === "Approved"
+              ? "badge-approved"
+              : w.status === "Rejected"
+                ? "badge-rejected"
+                : "badge-pending";
+            const approvedInfo = w.approvedBy
+              ? `${esc(w.approvedBy)}<br><span class="hint">${esc(w.approvalTime || "")}</span>`
+              : `<span class="hint">—</span>`;
+
+            return `
+              <tr>
+                <td>${esc(w.timestamp)}</td>
+                <td><strong>${esc(w.requester)}</strong></td>
+                <td>${esc(w.packageName)}</td>
+                <td><strong>${w.qty} ${esc(w.unit)}</strong></td>
+                <td><span class="badge ${badgeClass}">${esc(w.status)}</span></td>
+                <td>${approvedInfo}</td>
+                <td>${esc(w.purpose)}</td>
+              </tr>
+            `;
+          }).join("")
+        : `<tr><td colspan="7" class="hint">No withdrawal requests recorded for this item yet.</td></tr>`;
+
+      openModal("historyModal");
     }
 
     function renderCatalogEditTable() {
@@ -1057,6 +1218,7 @@
       }
 
       const enteredBy = document.getElementById("cLoggedBy").value.trim();
+      const openingQty = Number(document.getElementById("cOpeningQty").value || 0);
       const payload = {
         action: "addCatalogItem",
         code: autoCode,
@@ -1064,7 +1226,7 @@
         unit: unitVal,
         category: catVal,
         reorder: Number(document.getElementById("cReorder").value || 0),
-        openingQty: Number(document.getElementById("cOpeningQty").value || 0),
+        openingQty: openingQty,
         receivedBy: enteredBy || "Warehouse Admin",
         loggedByEmail: enteredBy
       };
@@ -1076,10 +1238,22 @@
         unit: payload.unit,
         category: payload.category,
         reorder: payload.reorder,
-        added: payload.openingQty,
+        added: openingQty,
         approvedOut: 0,
         pendingOut: 0
       });
+
+      if (openingQty > 0) {
+        state.incoming.unshift({
+          timestamp: formatNow(),
+          receivedBy: payload.receivedBy,
+          dr: "OPENING-BALANCE",
+          item: payload.item,
+          unit: payload.unit,
+          qty: openingQty,
+          remarks: "Opening stock on hand"
+        });
+      }
 
       renderAll();
       e.target.reset();
