@@ -4,6 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="robots" content="noindex, nofollow" />
+  <link rel="icon" type="image/png" href="PEC-logo.png" />
+  <link rel="apple-touch-icon" href="PEC-logo.png" />
   <title>Project Northstar — Warehouse Inventory &amp; Material Control Portal</title>
   <style>
     :root {
@@ -34,13 +36,34 @@
       background: var(--bg);
       color: var(--slate);
       line-height: 1.5;
+      position: relative;
+      min-height: 100vh;
     }
+
+    /* Subtle PEC watermark background */
+    .bg-watermark {
+      position: fixed;
+      inset: 0;
+      background-image: url("PEC-logo.png");
+      background-repeat: no-repeat;
+      background-position: center 62%;
+      background-size: min(520px, 65vw);
+      opacity: 0.045;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    header, main, .modal-backdrop, .gate-overlay, .toast {
+      position: relative;
+    }
+    main { z-index: 1; }
 
     header {
       background: linear-gradient(135deg, var(--navy-dark), var(--navy));
       color: #fff;
-      padding: 18px 24px;
+      padding: 16px 24px;
       border-bottom: 4px solid var(--accent);
+      z-index: 10;
     }
 
     .header-inner {
@@ -53,8 +76,27 @@
       gap: 14px;
     }
 
-    .brand h1 { font-size: 1.25rem; font-weight: 700; letter-spacing: 0.2px; }
-    .brand p { font-size: 0.85rem; color: #cbd5e1; margin-top: 2px; }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+    .brand-logo-wrap {
+      background: #ffffff;
+      padding: 6px 12px;
+      border-radius: 8px;
+      display: inline-flex;
+      align-items: center;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.22);
+    }
+    .brand-logo-wrap img {
+      height: 36px;
+      width: auto;
+      display: block;
+    }
+    .brand h1 { font-size: 1.2rem; font-weight: 700; letter-spacing: 0.2px; }
+    .brand p { font-size: 0.84rem; color: #cbd5e1; margin-top: 2px; }
 
     .header-actions {
       display: flex;
@@ -165,7 +207,7 @@
     }
 
     .kpi-card {
-      background: var(--card);
+      background: rgba(255, 255, 255, 0.96);
       border: 1px solid var(--border);
       border-radius: 10px;
       padding: 16px;
@@ -192,7 +234,7 @@
 
     .panel {
       display: none;
-      background: var(--card);
+      background: rgba(255, 255, 255, 0.96);
       border: 1px solid var(--border);
       border-radius: 10px;
       padding: 20px;
@@ -392,13 +434,8 @@
       border: 1px solid var(--border);
     }
 
-    .modal.narrow {
-      max-width: 440px;
-    }
-
-    .modal.wide {
-      max-width: 880px;
-    }
+    .modal.narrow { max-width: 440px; }
+    .modal.wide { max-width: 880px; }
 
     .modal-header {
       display: flex;
@@ -460,15 +497,27 @@
       box-shadow: 0 20px 45px rgba(0, 0, 0, 0.35);
       border-top: 5px solid var(--accent);
     }
+    .gate-brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+    .gate-brand img {
+      width: 48px;
+      height: 48px;
+      object-fit: contain;
+      flex-shrink: 0;
+    }
     .gate-card h2 {
       color: var(--navy);
-      font-size: 1.2rem;
-      margin-bottom: 4px;
+      font-size: 1.15rem;
+      margin-bottom: 2px;
     }
     .gate-card .sub {
       color: var(--muted);
-      font-size: 0.84rem;
-      margin-bottom: 18px;
+      font-size: 0.83rem;
+      margin-bottom: 16px;
     }
     .gate-error {
       color: var(--warn-text);
@@ -483,11 +532,19 @@
   </style>
 </head>
 <body>
+  <div class="bg-watermark" aria-hidden="true"></div>
+
   <!-- TEAM ACCESS GATE -->
   <div id="accessGate" class="gate-overlay">
     <div class="gate-card">
-      <h2>Project Northstar — Warehouse Portal</h2>
-      <p class="sub">Precepts Electro-Tech Construction Corp. • Sign in with Team Passcode for Live Sheets or continue as Guest for Demo.</p>
+      <div class="gate-brand">
+        <img src="PEC-logo.png" alt="PECC Logo" />
+        <div>
+          <h2>Project Northstar — Warehouse Portal</h2>
+          <p class="sub" style="margin-bottom:0;">Precepts Electro-Tech Construction Corp.</p>
+        </div>
+      </div>
+      <p class="sub">Sign in with your Team Passcode to connect live Google Sheets, or continue as Guest for Demo Mode.</p>
       <div id="gateError" class="gate-error"></div>
       <form onsubmit="handleGateUnlock(event)" style="display:flex; flex-direction:column; gap:12px;">
         <div class="form-group">
@@ -503,8 +560,13 @@
   <header>
     <div class="header-inner">
       <div class="brand">
-        <h1>Project Northstar — Warehouse &amp; Material Control</h1>
-        <p>Precepts Electro-Tech Construction Corp. • TECO Industrial Park, Mabalacat, Pampanga</p>
+        <div class="brand-logo-wrap">
+          <img src="PECC-Logo-Long.png" alt="Precepts Electro-Tech Construction Corp." />
+        </div>
+        <div>
+          <h1>Project Northstar — Warehouse &amp; Material Control</h1>
+          <p>TECO Industrial Park, Mabalacat, Pampanga</p>
+        </div>
       </div>
       <div class="header-actions">
         <span id="connPill" class="status-pill">
