@@ -119,6 +119,13 @@
     }
     button.primary:hover:not(:disabled) { background: var(--accent-hover); }
 
+    button.secondary-btn {
+      background: #f8fafc;
+      border-color: var(--border);
+      color: var(--navy);
+    }
+    button.secondary-btn:hover:not(:disabled) { background: #e2e8f0; }
+
     button.action-submit {
       width: auto;
       align-self: flex-start;
@@ -479,20 +486,16 @@
   <!-- TEAM ACCESS GATE -->
   <div id="accessGate" class="gate-overlay">
     <div class="gate-card">
-      <h2>Project Northstar — Restricted Portal</h2>
-      <p class="sub">Precepts Electro-Tech Construction Corp. • Authorized Site Team Only</p>
+      <h2>Project Northstar — Warehouse Portal</h2>
+      <p class="sub">Precepts Electro-Tech Construction Corp. • Sign in with Team Passcode for Live Sheets or continue as Guest for Demo.</p>
       <div id="gateError" class="gate-error"></div>
       <form onsubmit="handleGateUnlock(event)" style="display:flex; flex-direction:column; gap:12px;">
         <div class="form-group">
           <label for="gatePasscodeInput">Team Access Passcode *</label>
           <input id="gatePasscodeInput" type="password" required placeholder="Enter Project Northstar passcode" autocomplete="current-password" />
         </div>
-        <div class="form-group" id="gateApiGroup">
-          <label for="gateApiInput">Google Sheets Web App URL (Auto-filled if opened via Team Link)</label>
-          <input id="gateApiInput" type="url" placeholder="https://script.google.com/macros/s/AKfycb.../exec" />
-          <span class="hint">Leave blank only if testing Demo Mode locally.</span>
-        </div>
-        <button type="submit" class="primary" style="width:100%; padding:10px;">Unlock Warehouse Portal</button>
+        <button id="gateUnlockBtn" type="submit" class="primary" style="width:100%; padding:10px;">Sign In &amp; Connect Live Sheets</button>
+        <button type="button" class="secondary-btn" style="width:100%; padding:10px;" onclick="continueAsGuestDemo()">Continue as Guest (Demo Mode)</button>
       </form>
     </div>
   </div>
@@ -506,11 +509,8 @@
       <div class="header-actions">
         <span id="connPill" class="status-pill">
           <span id="connDot" class="dot"></span>
-          <span id="connLabel">Demo Mode (Local)</span>
+          <span id="connLabel">Demo Mode (Guest)</span>
         </span>
-        <button onclick="copyTeamShareLink()">Copy Team Link</button>
-        <button onclick="openModal('apiModal')">Connect Sheet API</button>
-        <button onclick="syncFromSheet()" class="primary">Sync Now</button>
         <button onclick="lockPortal()" title="Lock portal on this device">Lock</button>
       </div>
     </div>
@@ -562,7 +562,7 @@
             <option value="OK">OK</option>
           </select>
         </div>
-        <span id="lastSyncText" class="hint">Using built-in sample data until Web App URL is connected.</span>
+        <span id="lastSyncText" class="hint">Running in Guest Demo Mode.</span>
       </div>
 
       <div class="table-wrap">
@@ -886,137 +886,129 @@
     </div>
   </div>
 
-  <!-- API CONNECTION MODAL -->
-  <div id="apiModal" class="modal-backdrop" onclick="if(event.target===this)closeModal('apiModal')">
-    <div class="modal">
-      <div class="modal-header">
-        <h3 style="color:var(--navy);">Connect Google Sheets Web App URL</h3>
-        <button onclick="closeModal('apiModal')">✕</button>
-      </div>
-      <p class="hint" style="margin-bottom:12px;">
-        Paste the deployed Google Apps Script Web App URL ending in <code>/exec</code> for <strong>Project Northstar - Warehouse Inventory &amp; Logs</strong>.
-      </p>
-      <div class="form-group" style="margin-bottom:14px;">
-        <label for="webAppUrlInput">Apps Script Web App URL</label>
-        <input id="webAppUrlInput" type="url" placeholder="https://script.google.com/macros/s/AKfycb.../exec" />
-      </div>
-      <div style="display:flex; gap:8px; justify-content:flex-end;">
-        <button onclick="clearWebAppUrl()">Disconnect (Use Demo)</button>
-        <button class="primary" onclick="saveAndSyncUrl()">Save &amp; Sync Now</button>
-      </div>
-    </div>
-  </div>
-
   <div id="toast" class="toast"></div>
 
   <script>
-    const STORAGE_KEY = "northstar_warehouse_webapp_url";
+    const WAREHOUSE_WEBAPP_URL = "https://script.google.com/macros/s/AKfycbxlZI574JijJK9VDFBwrpX6nr2_GQCjfn83Xeg-99Y4VKmPOs_BJwZhlzwKPO5MSr-PYw/exec";
     const PASSCODE_KEY = "northstar_warehouse_passcode";
+    const SESSION_MODE_KEY = "northstar_warehouse_mode"; // "live" | "guest"
     const DELETE_PASSCODE = "DeleteItemPN2026"; // Must match DELETE_PASSWORD in Code.gs
+
     let pendingDrPhoto = null;
     let pendingDeleteTask = null;
 
-    let state = {
-      settings: {
-        units: ["bag", "length", "pc", "cu.m", "sq.m", "kg", "sheet", "roll", "set", "box", "gal", "liter"],
-        categories: ["Cementitious", "Rebar & Steel", "Aggregates", "Formworks & Lumber", "Hardware & Consumables", "Electrical & MEP"],
-        packages: ["CP01", "CP02", "CP05", "CP06", "CP13A", "CP13B"]
-      },
-      inventory: [
-        { _rowIndex: 2, code: "MAT-CEM-001", item: "Portland Cement (40kg)", unit: "bag", category: "Cementitious", reorder: 150, added: 500, approvedOut: 0, pendingOut: 0 },
-        { _rowIndex: 3, code: "MAT-REB-001", item: "10mm Deformed Bar (6m)", unit: "length", category: "Rebar & Steel", reorder: 300, added: 800, approvedOut: 0, pendingOut: 0 }
-      ],
-      withdrawals: [],
-      incoming: []
-    };
+    function createDemoState() {
+      return {
+        settings: {
+          units: ["bag", "length", "pc", "cu.m", "sq.m", "kg", "sheet", "roll", "set", "box", "gal", "liter"],
+          categories: ["Cementitious", "Rebar & Steel", "Aggregates", "Formworks & Lumber", "Hardware & Consumables", "Electrical & MEP"],
+          packages: ["CP01", "CP02", "CP05", "CP06", "CP13A", "CP13B"]
+        },
+        inventory: [
+          { _rowIndex: 2, code: "MAT-CEM-001", item: "Portland Cement (40kg)", unit: "bag", category: "Cementitious", reorder: 150, added: 500, approvedOut: 120, pendingOut: 40 },
+          { _rowIndex: 3, code: "MAT-REB-001", item: "10mm Deformed Bar (6m)", unit: "length", category: "Rebar & Steel", reorder: 300, added: 800, approvedOut: 210, pendingOut: 50 }
+        ],
+        withdrawals: [
+          {
+            _rowIndex: 2,
+            timestamp: "2026-12-17 08:30:00",
+            requester: "Demo Site Foreman",
+            packageName: "CP02",
+            item: "Portland Cement (40kg)",
+            unit: "bag",
+            qty: 40,
+            purpose: "Demo — Slab-on-grade preparation",
+            status: "Pending",
+            approvedBy: "",
+            approvalTime: ""
+          }
+        ],
+        incoming: [
+          {
+            timestamp: "2026-12-16 14:15:00",
+            receivedBy: "Demo Warehouse Staff",
+            dr: "DR-DEMO-001",
+            item: "Portland Cement (40kg)",
+            unit: "bag",
+            qty: 500,
+            photoUrl: "",
+            remarks: "Demo opening delivery"
+          }
+        ]
+      };
+    }
+
+    let state = createDemoState();
 
     function getWebAppUrl() {
-      return (localStorage.getItem(STORAGE_KEY) || "").trim();
+      return WAREHOUSE_WEBAPP_URL.trim();
     }
 
     function getPasscode() {
-      return (localStorage.getItem(PASSCODE_KEY) || "").trim();
+      return (sessionStorage.getItem(PASSCODE_KEY) || "").trim();
     }
 
-    function bootstrapFromQueryParams() {
-      const params = new URLSearchParams(window.location.search);
-      const apiParam = (params.get("api") || "").trim();
-      const passParam = (params.get("pass") || "").trim();
-
-      if (apiParam) {
-        localStorage.setItem(STORAGE_KEY, apiParam);
-      }
-      if (passParam) {
-        localStorage.setItem(PASSCODE_KEY, passParam);
-      }
-
-      if (apiParam || passParam) {
-        const cleanUrl = window.location.origin + window.location.pathname;
-        window.history.replaceState({}, document.title, cleanUrl);
-      }
-    }
-
-    function initAccessGate() {
-      const savedPass = getPasscode();
-      const savedApi = getWebAppUrl();
-      document.getElementById("gateApiInput").value = savedApi;
-
-      if (savedPass) {
-        document.getElementById("accessGate").classList.add("hidden");
-        return true;
-      }
-      document.getElementById("accessGate").classList.remove("hidden");
-      return false;
+    function isLiveSession() {
+      return sessionStorage.getItem(SESSION_MODE_KEY) === "live" && Boolean(getPasscode());
     }
 
     async function handleGateUnlock(e) {
       e.preventDefault();
       const passVal = document.getElementById("gatePasscodeInput").value.trim();
-      const apiVal = document.getElementById("gateApiInput").value.trim();
       const errBox = document.getElementById("gateError");
+      const unlockBtn = document.getElementById("gateUnlockBtn");
       errBox.style.display = "none";
 
       if (!passVal) return;
 
-      if (apiVal) {
-        localStorage.setItem(STORAGE_KEY, apiVal);
-      }
-      localStorage.setItem(PASSCODE_KEY, passVal);
+      sessionStorage.setItem(PASSCODE_KEY, passVal);
+      sessionStorage.setItem(SESSION_MODE_KEY, "live");
 
-      if (getWebAppUrl()) {
-        const ok = await syncFromSheet(true);
-        if (!ok) {
-          localStorage.removeItem(PASSCODE_KEY);
-          errBox.textContent = "Access denied: Invalid Team Passcode or unreachable Web App URL.";
-          errBox.style.display = "block";
-          return;
-        }
+      unlockBtn.disabled = true;
+      unlockBtn.textContent = "Connecting to Google Sheets...";
+
+      const ok = await syncFromSheet(true);
+
+      unlockBtn.disabled = false;
+      unlockBtn.textContent = "Sign In & Connect Live Sheets";
+
+      if (!ok) {
+        sessionStorage.removeItem(PASSCODE_KEY);
+        sessionStorage.setItem(SESSION_MODE_KEY, "guest");
+        state = createDemoState();
+        updateConnectionUI(false, "Demo Mode (Guest)");
+        renderAll();
+        errBox.textContent = "Access denied: Invalid Team Passcode or unable to reach Google Sheets.";
+        errBox.style.display = "block";
+        return;
       }
 
       document.getElementById("accessGate").classList.add("hidden");
-      updateConnectionUI(Boolean(getWebAppUrl()));
       renderAll();
+      showToast("Signed in — Live Google Sheets connected.");
+    }
+
+    function continueAsGuestDemo() {
+      sessionStorage.removeItem(PASSCODE_KEY);
+      sessionStorage.setItem(SESSION_MODE_KEY, "guest");
+      document.getElementById("gateError").style.display = "none";
+      state = createDemoState();
+      document.getElementById("accessGate").classList.add("hidden");
+      updateConnectionUI(false, "Demo Mode (Guest)");
+      document.getElementById("lastSyncText").textContent = "Running in Guest Demo Mode (local sample data).";
+      renderAll();
+      showToast("Entered Demo Mode as Guest.");
     }
 
     function lockPortal() {
-      localStorage.removeItem(PASSCODE_KEY);
+      sessionStorage.removeItem(PASSCODE_KEY);
+      sessionStorage.removeItem(SESSION_MODE_KEY);
+      state = createDemoState();
+      updateConnectionUI(false, "Demo Mode (Guest)");
+      renderAll();
       document.getElementById("gatePasscodeInput").value = "";
-      document.getElementById("gateApiInput").value = getWebAppUrl();
+      document.getElementById("gateError").style.display = "none";
       document.getElementById("accessGate").classList.remove("hidden");
-    }
-
-    async function copyTeamShareLink() {
-      const api = getWebAppUrl();
-      if (!api) {
-        return showToast("Connect your Sheet API URL first before copying the team link.");
-      }
-      const shareUrl = `${window.location.origin}${window.location.pathname}?api=${encodeURIComponent(api)}`;
-      try {
-        await navigator.clipboard.writeText(shareUrl);
-        showToast("Team link copied! Share this link + your Team Passcode.");
-      } catch (err) {
-        window.prompt("Copy this Team Link and share it with your site engineers:", shareUrl);
-      }
     }
 
     function openDeleteAuthModal(type, idx, description) {
@@ -1050,10 +1042,10 @@
         const removed = state.settings.units.splice(task.idx, 1)[0];
         populateUnitsUI();
         renderCatalogEditTable();
-        if (getWebAppUrl()) {
+        if (isLiveSession()) {
           await postToSheet({ action: "saveUnitsList", units: state.settings.units });
         } else {
-          showToast(`Removed unit "${removed}" locally.`);
+          showToast(`Removed unit "${removed}" in Demo Mode.`);
         }
       } else if (task.type === "item") {
         const r = state.inventory[task.idx];
@@ -1062,15 +1054,15 @@
         state.inventory.splice(task.idx, 1);
         renderAll();
 
-        if (getWebAppUrl()) {
+        if (isLiveSession()) {
           await postToSheet({
             action: "deleteCatalogItem",
             rowIndex: targetRowIndex,
             deletePassword: enteredPass
           });
-          setTimeout(syncFromSheet, 1200);
+          setTimeout(() => syncFromSheet(true), 1200);
         } else {
-          showToast(`Deleted ${r.code} locally.`);
+          showToast(`Deleted ${r.code} in Demo Mode.`);
         }
       }
     }
@@ -1177,17 +1169,16 @@
       document.getElementById("cCodePreview").value = generateNextItemCode(catVal);
     }
 
-    function updateConnectionUI(isLive) {
+    function updateConnectionUI(isLive, customLabel) {
       const dot = document.getElementById("connDot");
       const label = document.getElementById("connLabel");
       if (isLive) {
         dot.classList.add("live");
-        label.textContent = "Live Google Sheets Connected";
+        label.textContent = customLabel || "Live Google Sheets Connected";
       } else {
         dot.classList.remove("live");
-        label.textContent = "Demo Mode (Local)";
+        label.textContent = customLabel || "Demo Mode (Guest)";
       }
-      document.getElementById("webAppUrlInput").value = getWebAppUrl();
     }
 
     function showToast(msg) {
@@ -1198,9 +1189,6 @@
     }
 
     function openModal(id) {
-      if (id === "apiModal") {
-        document.getElementById("webAppUrlInput").value = getWebAppUrl();
-      }
       document.getElementById(id).classList.add("open");
     }
 
@@ -1216,6 +1204,7 @@
     }
 
     function recomputeInventoryTotals() {
+      const live = isLiveSession();
       state.inventory.forEach(row => {
         const addedFromLog = state.incoming
           .filter(i => i.item === row.item && i.unit === row.unit)
@@ -1229,10 +1218,10 @@
           .filter(w => w.item === row.item && w.unit === row.unit && w.status === "Pending")
           .reduce((sum, w) => sum + Number(w.qty || 0), 0);
 
-        if (getWebAppUrl()) {
+        if (live) {
           row.added = addedFromLog;
+          row.approvedOut = approvedFromLog;
         }
-        row.approvedOut = approvedFromLog;
         row.pendingOut = pendingFromLog;
       });
     }
@@ -1288,10 +1277,10 @@
       input.value = "";
       populateUnitsUI();
       renderCatalogEditTable();
-      if (getWebAppUrl()) {
+      if (isLiveSession()) {
         await postToSheet({ action: "saveUnitsList", units: state.settings.units });
       } else {
-        showToast(`Added unit "${val}" locally.`);
+        showToast(`Added unit "${val}" in Demo Mode.`);
       }
     }
 
@@ -1620,9 +1609,9 @@
       document.getElementById("cOpeningQty").value = "0";
       updateGeneratedCodePreview();
 
-      if (getWebAppUrl()) {
+      if (isLiveSession()) {
         await postToSheet(payload);
-        setTimeout(syncFromSheet, 1200);
+        setTimeout(() => syncFromSheet(true), 1200);
       } else {
         showToast(`Added ${autoCode} (${itemDesc}) in Demo Mode.`);
       }
@@ -1643,7 +1632,7 @@
       r.reorder = newReorder;
       renderAll();
 
-      if (getWebAppUrl()) {
+      if (isLiveSession()) {
         await postToSheet({
           action: "updateCatalogItem",
           rowIndex: r._rowIndex || (idx + 2),
@@ -1653,9 +1642,9 @@
           category: newCat,
           reorder: newReorder
         });
-        setTimeout(syncFromSheet, 1200);
+        setTimeout(() => syncFromSheet(true), 1200);
       } else {
-        showToast(`Updated ${lockedCode} locally.`);
+        showToast(`Updated ${lockedCode} in Demo Mode.`);
       }
     }
 
@@ -1683,9 +1672,9 @@
       e.target.reset();
       populateItemSelects();
 
-      if (getWebAppUrl()) {
+      if (isLiveSession()) {
         await postToSheet(payload);
-        setTimeout(syncFromSheet, 1200);
+        setTimeout(() => syncFromSheet(true), 1200);
       } else {
         showToast("Withdrawal added in Demo Mode.");
       }
@@ -1719,7 +1708,7 @@
 
       state.incoming.unshift(payload);
       const invRow = state.inventory.find(r => r.item === payload.item && r.unit === payload.unit);
-      if (invRow && !getWebAppUrl()) invRow.added += payload.qty;
+      if (invRow && !isLiveSession()) invRow.added += payload.qty;
 
       renderAll();
       e.target.reset();
@@ -1727,9 +1716,9 @@
       document.getElementById("drPreviewBox").classList.remove("visible");
       populateItemSelects();
 
-      if (getWebAppUrl()) {
+      if (isLiveSession()) {
         await postToSheet(payload);
-        setTimeout(syncFromSheet, 2000);
+        setTimeout(() => syncFromSheet(true), 2000);
       } else {
         showToast("Incoming supply & DR photo logged in Demo Mode.");
       }
@@ -1752,7 +1741,7 @@
       w.approvalTime = stamp;
       renderAll();
 
-      if (getWebAppUrl()) {
+      if (isLiveSession()) {
         await postToSheet({
           action: "updateApproval",
           rowIndex: w._rowIndex || (idx + 2),
@@ -1760,15 +1749,15 @@
           approver: approver,
           stamp: stamp
         });
-        setTimeout(syncFromSheet, 1200);
+        setTimeout(() => syncFromSheet(true), 1200);
       } else {
-        showToast(`Marked as ${newStatus} by ${approver} at ${stamp}.`);
+        showToast(`Marked as ${newStatus} by ${approver} at ${stamp} (Demo Mode).`);
       }
     }
 
     async function postToSheet(payload) {
       const url = getWebAppUrl();
-      if (!url) return;
+      if (!url || !isLiveSession()) return;
       try {
         await fetch(url, {
           method: "POST",
@@ -1787,21 +1776,20 @@
 
     async function syncFromSheet(silent = false) {
       const url = getWebAppUrl();
-      if (!url) {
-        updateConnectionUI(false);
+      if (!url || !isLiveSession()) {
+        updateConnectionUI(false, "Demo Mode (Guest)");
         renderAll();
-        if (!silent) showToast("Running in Demo Mode (no Web App URL configured).");
         return false;
       }
 
       try {
         const sep = url.includes("?") ? "&" : "?";
-        const fetchUrl = `${url}${sep}pass=${encodeURIComponent(getPasscode())}`;
-        const res = await fetch(fetchUrl);
+        const fetchUrl = `${url}${sep}pass=${encodeURIComponent(getPasscode())}&_t=${Date.now()}`;
+        const res = await fetch(fetchUrl, { cache: "no-store" });
         const data = await res.json();
 
         if (data.unauthorized) {
-          updateConnectionUI(false);
+          updateConnectionUI(false, "Demo Mode (Guest)");
           if (!silent) {
             showToast("Invalid Team Passcode. Locking portal.");
             lockPortal();
@@ -1852,13 +1840,13 @@
           remarks: i["Remarks / Condition"] || ""
         }));
 
-        updateConnectionUI(true);
+        updateConnectionUI(true, "Live Google Sheets Connected");
         document.getElementById("lastSyncText").textContent = "Last synced: " + formatNow();
         renderAll();
         if (!silent) showToast("Synced live data from Google Sheets.");
         return true;
       } catch (err) {
-        updateConnectionUI(false);
+        updateConnectionUI(false, "Demo Mode (Guest)");
         if (!silent) showToast("Could not read Web App URL. Check deployment access settings.");
         return false;
       }
@@ -1870,22 +1858,6 @@
       if (isNaN(d.getTime())) return String(val);
       const pad = n => String(n).padStart(2, "0");
       return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
-    }
-
-    function saveAndSyncUrl() {
-      const val = document.getElementById("webAppUrlInput").value.trim();
-      if (!val) return showToast("Please enter a valid /exec Web App URL.");
-      localStorage.setItem(STORAGE_KEY, val);
-      closeModal("apiModal");
-      syncFromSheet();
-    }
-
-    function clearWebAppUrl() {
-      localStorage.removeItem(STORAGE_KEY);
-      closeModal("apiModal");
-      updateConnectionUI(false);
-      renderAll();
-      showToast("Switched back to Demo Mode.");
     }
 
     function esc(s) {
@@ -1900,11 +1872,37 @@
       return esc(s).replace(/'/g, "&#39;");
     }
 
-    bootstrapFromQueryParams();
-    const unlocked = initAccessGate();
-    updateConnectionUI(Boolean(getWebAppUrl()));
-    renderAll();
-    if (unlocked && getWebAppUrl()) syncFromSheet();
+    (async function initPortal() {
+      const savedMode = sessionStorage.getItem(SESSION_MODE_KEY);
+      const savedPass = getPasscode();
+
+      if (savedMode === "live" && savedPass) {
+        document.getElementById("accessGate").classList.add("hidden");
+        const ok = await syncFromSheet(true);
+        if (!ok) {
+          sessionStorage.removeItem(PASSCODE_KEY);
+          sessionStorage.setItem(SESSION_MODE_KEY, "guest");
+          state = createDemoState();
+          updateConnectionUI(false, "Demo Mode (Guest)");
+          renderAll();
+        }
+        return;
+      }
+
+      if (savedMode === "guest") {
+        document.getElementById("accessGate").classList.add("hidden");
+        state = createDemoState();
+        updateConnectionUI(false, "Demo Mode (Guest)");
+        document.getElementById("lastSyncText").textContent = "Running in Guest Demo Mode (local sample data).";
+        renderAll();
+        return;
+      }
+
+      state = createDemoState();
+      updateConnectionUI(false, "Demo Mode (Guest)");
+      renderAll();
+      document.getElementById("accessGate").classList.remove("hidden");
+    })();
   </script>
 </body>
 </html>
